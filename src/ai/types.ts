@@ -47,6 +47,8 @@ export interface ChatResult {
   usage: Usage;
   /** The model that actually answered (may differ from the requested one after a fallback). */
   model: string;
+  /** True when the connection ended before the provider said the answer was finished. */
+  interrupted?: boolean;
 }
 
 export interface ModelInfo {

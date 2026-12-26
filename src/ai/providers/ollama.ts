@@ -49,6 +49,7 @@ export class OllamaProvider implements AiProvider {
     let text = '';
     let model = this.config.model;
     let reason: string | undefined;
+    let done = false;
     const usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
     let started = false;
     for await (const line of lines(response, req.signal)) {
@@ -69,6 +70,7 @@ export class OllamaProvider implements AiProvider {
         req.onText?.(text);
       }
       if (chunk.done) {
+        done = true;
         reason = chunk.done_reason;
         usage.inputTokens = chunk.prompt_eval_count ?? 0;
         usage.outputTokens = chunk.eval_count ?? 0;
@@ -76,7 +78,7 @@ export class OllamaProvider implements AiProvider {
     }
     if (reason === 'length') throw new AiError('truncated', 'The answer was cut off because it reached the output limit.');
     if (!text.trim()) throw new AiError('invalidOutput', 'The model returned an empty answer.');
-    return { text, model, usage };
+    return { text, model, usage, interrupted: !done };
   }
 
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {

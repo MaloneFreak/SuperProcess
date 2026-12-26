@@ -1,7 +1,59 @@
 /** fetch helpers shared by the HTTP-based providers. */
-import { AiError } from '../types';
+import { AiError, type AiErrorKind } from '../types';
 
-export async function request(url: string, init: RequestInit): Promise<Response> {
+/** Waits before the second, third and fourth try, when the provider does not say how long to wait. */
+const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
+/** A longer wait than this is reported to the user instead of leaving them in front of a spinner. */
+const MAX_RETRY_WAIT_MS = 60_000;
+
+/** How long to wait before trying a failed request again, or null when trying again cannot help. */
+function retryDelay(status: number, headers: Headers, body: string, attempt: number): number | null {
+  if (status !== 408 && status !== 429 && status < 500) return null;
+  // An exhausted balance or daily quota does not come back within a minute.
+  if (/insufficient_quota|PerDay/.test(body)) return null;
+  const header = headers.get('retry-after');
+  let asked = header ? Number(header) * 1_000 : NaN;
+  if (header && Number.isNaN(asked)) asked = Date.parse(header) - Date.now();
+  // Gemini names the wait in the body: "retryDelay": "34s".
+  if (Number.isNaN(asked)) asked = Number(/"retryDelay"\s*:\s*"([\d.]+)s"/.exec(body)?.[1] ?? NaN) * 1_000;
+  if (!Number.isNaN(asked)) return asked <= MAX_RETRY_WAIT_MS ? Math.max(0, asked) : null;
+  // Reports run in parallel; the jitter keeps them from all coming back at once.
+  return RETRY_DELAYS_MS[attempt] * (1 + Math.random() * 0.25);
+}
+
+function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = (): void => {
+      clearTimeout(timer);
+      reject(new AiError('aborted', 'Cancelled.'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+/** `retry` repeats the request after a rate limit or a temporary server error. */
+export async function request(url: string, init: RequestInit, options: { retry?: boolean } = {}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const result = await send(url, init);
+    if (result.response) return result.response;
+    const { error, headers, body } = result;
+    const delay =
+      options.retry && attempt < RETRY_DELAYS_MS.length && error.kind !== 'tooLong'
+        ? retryDelay(error.status ?? 0, headers, body, attempt)
+        : null;
+    if (delay === null) throw error;
+    await wait(delay, init.signal);
+  }
+}
+
+type Sent = { response: Response } | { response?: undefined; error: AiError; headers: Headers; body: string };
+
+async function send(url: string, init: RequestInit): Promise<Sent> {
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -10,11 +62,12 @@ export async function request(url: string, init: RequestInit): Promise<Response>
     // Browsers report unreachable hosts and CORS rejections the same way.
     throw new AiError('network', error instanceof Error ? error.message : String(error));
   }
-  if (response.ok) return response;
+  if (response.ok) return { response };
 
   let detail = '';
+  let body = '';
   try {
-    const body = await response.text();
+    body = await response.text();
     try {
       const parsed = JSON.parse(body) as { error?: { message?: string } | string; message?: string };
       detail = typeof parsed.error === 'string' ? parsed.error : (parsed.error?.message ?? parsed.message ?? body);
@@ -26,14 +79,16 @@ export async function request(url: string, init: RequestInit): Promise<Response>
   }
   detail = detail.slice(0, 400) || response.statusText;
   const status = response.status;
-  if (status === 401 || status === 403) throw new AiError('auth', detail, status);
-  if (status === 404) throw new AiError('modelNotFound', detail, status);
-  if (status === 429) throw new AiError('rateLimit', detail, status);
-  if (status === 413 || /context length|context window|too long|maximum context|too many tokens/i.test(detail)) {
-    throw new AiError('tooLong', detail, status);
-  }
-  if (status >= 500) throw new AiError('server', detail, status);
-  throw new AiError('badRequest', detail, status);
+  return { error: new AiError(errorKind(status, detail), detail, status), headers: response.headers, body };
+}
+
+function errorKind(status: number, detail: string): AiErrorKind {
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 404) return 'modelNotFound';
+  if (status === 429) return 'rateLimit';
+  if (status === 413 || /context length|context window|too long|maximum context|too many tokens/i.test(detail)) return 'tooLong';
+  if (status >= 500) return 'server';
+  return 'badRequest';
 }
 
 /** Yields the lines of a streamed response body. */
