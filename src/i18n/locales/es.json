@@ -124,7 +124,10 @@
     "fileImage": "{{name}} es una imagen. Añade el archivo del diagrama o una transcripción.",
     "fileBinary": "{{name}} no es un tipo de archivo admitido.",
     "fileEmpty": "{{name}} está vacío.",
-    "fileError": "No se pudo leer {{name}}: {{message}}"
+    "fileError": "No se pudo leer {{name}}: {{message}}",
+    "analyzing": "Hay un análisis en curso. Podrás iniciar otro cuando termine.",
+    "showProgress": "Ver progreso",
+    "unsaved": "Sin guardar"
   },
   "format": {
     "vsdx": "Visio",
@@ -171,7 +174,15 @@
     "server": "El proveedor de IA informó de un error: {{message}}",
     "notConfigured": "No hay ninguna IA conectada. Configura una en Ajustes.",
     "aborted": "Cancelado.",
-    "unknown": "Algo salió mal: {{message}}"
+    "unknown": "Algo salió mal: {{message}}",
+    "interrupted": "La página se recargó mientras se escribía este informe y quedó interrumpido. Reinténtalo para escribirlo."
+  },
+  "pageError": {
+    "analysisTitle": "No se puede abrir este análisis",
+    "analysisText": "El registro guardado está dañado. Tus otros análisis no se ven afectados. Puedes eliminar este desde el historial.",
+    "title": "No se puede mostrar esta pantalla",
+    "text": "Ocurrió algo inesperado. Los análisis guardados siguen en este dispositivo.",
+    "reload": "Recargar"
   },
   "result": {
     "allAnalyses": "Todos los análisis",
@@ -216,7 +227,11 @@
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "fit": "Ajustar a la ventana",
-    "notFound": "Este análisis ya no existe."
+    "notFound": "Este análisis ya no existe.",
+    "unsaved": "Este análisis no está guardado: el navegador no pudo almacenarlo, quizá por falta de espacio en disco. Se perderá al cerrar esta página. Libera espacio y guárdalo de nuevo, o descarga los archivos que necesites.",
+    "storeAgain": "Guardar de nuevo",
+    "stored": "Análisis guardado en el historial.",
+    "storeFailed": "El navegador todavía no puede guardar este análisis."
   },
   "style": {
     "label": "Estilo del diagrama",

@@ -59,8 +59,33 @@ export function summarize(analysis: Analysis): AnalysisSummary {
   };
 }
 
+/**
+ * Reads the index, making up for damaged entries: one of them must not hide
+ * the others, nor stop new analyses from being saved.
+ */
+async function readIndex(): Promise<AnalysisSummary[]> {
+  const index: unknown = await get(INDEX_KEY, store);
+  if (!Array.isArray(index)) return [];
+  const text = (value: unknown, fallback: string): string => (typeof value === 'string' && value ? value : fallback);
+  const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+  return index
+    .filter((entry): entry is Partial<AnalysisSummary> & { id: string } => typeof entry?.id === 'string')
+    .map((entry) => ({
+      id: entry.id,
+      createdAt: Number.isNaN(Date.parse(text(entry.createdAt, ''))) ? new Date(0).toISOString() : entry.createdAt!,
+      title: text(entry.title, entry.id),
+      files: Array.isArray(entry.files) ? entry.files.filter((file) => typeof file === 'string') : [],
+      format: text(entry.format, 'vsdx') as DiagramFormat,
+      steps: count(entry.steps),
+      lanes: count(entry.lanes),
+      reports: count(entry.reports),
+      score: count(entry.score),
+      sample: entry.sample === true || undefined,
+    }));
+}
+
 export async function listAnalyses(): Promise<AnalysisSummary[]> {
-  const index = (await get<AnalysisSummary[]>(INDEX_KEY, store)) ?? [];
+  const index = await readIndex();
   return [...index].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -70,18 +95,18 @@ export async function loadAnalysis(id: string): Promise<Analysis | undefined> {
 
 export async function saveAnalysis(analysis: Analysis): Promise<void> {
   await set(analysis.id, analysis, store);
-  const index = (await get<AnalysisSummary[]>(INDEX_KEY, store)) ?? [];
+  const index = await readIndex();
   await set(INDEX_KEY, [summarize(analysis), ...index.filter((entry) => entry.id !== analysis.id)], store);
 }
 
 export async function deleteAnalysis(id: string): Promise<void> {
   await del(id, store);
-  const index = (await get<AnalysisSummary[]>(INDEX_KEY, store)) ?? [];
+  const index = await readIndex();
   await set(INDEX_KEY, index.filter((entry) => entry.id !== id), store);
 }
 
 export async function clearHistory(): Promise<void> {
-  const index = (await get<AnalysisSummary[]>(INDEX_KEY, store)) ?? [];
+  const index = await readIndex();
   await Promise.all(index.map((entry) => del(entry.id, store)));
   await set(INDEX_KEY, [], store);
 }

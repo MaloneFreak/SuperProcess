@@ -8,7 +8,7 @@
  *
  * The page gets no Node.js access.
  */
-const { app, BrowserWindow, Menu, nativeTheme, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, session, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -51,6 +51,32 @@ function relaxCors() {
   });
 }
 
+const LEAVE = {
+  en: { message: 'Close and lose unfinished work?', detail: 'An analysis or report is still being written or has not been saved.', stay: 'Stay', leave: 'Leave' },
+  pt: { message: 'Sair e perder o trabalho em andamento?', detail: 'Uma análise ou um relatório ainda está sendo escrito ou não foi salvo.', stay: 'Ficar', leave: 'Sair' },
+  es: { message: '¿Salir y perder el trabajo en curso?', detail: 'Un análisis o informe todavía se está escribiendo o no se ha guardado.', stay: 'Quedarse', leave: 'Salir' },
+};
+
+/**
+ * The page objects to closing while work would be lost. A browser then asks
+ * the user; Electron would silently keep the window open, so the shell asks.
+ */
+function askBeforeLeaving(window) {
+  window.webContents.on('will-prevent-unload', (event) => {
+    const text = LEAVE[app.getLocale().slice(0, 2)] ?? LEAVE.en;
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning',
+      message: text.message,
+      detail: text.detail,
+      buttons: [text.stay, text.leave],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (choice === 1) event.preventDefault();
+  });
+}
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1360,
@@ -78,6 +104,7 @@ function createWindow() {
     }
   });
 
+  askBeforeLeaving(window);
   void window.loadURL(`${ORIGIN}/index.html`);
   return window;
 }

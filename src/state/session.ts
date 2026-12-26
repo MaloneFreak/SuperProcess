@@ -1,6 +1,8 @@
 /**
  * Runtime state: the current screen, the analysis in progress and the report
- * jobs. Nothing here is persisted; finished work lives in the history store.
+ * jobs. Finished work lives in the history store; what that store refuses is
+ * held here until it can be stored. Unfinished report requests are kept for
+ * the browser tab, so a reload does not lose them.
  */
 import { create } from 'zustand';
 import { analyze, runReportJobs, writeReport, type AnalyzeProgress } from '../ai/pipeline';
@@ -11,7 +13,7 @@ import type { SourceDocument } from '../core/import';
 import type { Report } from '../core/report/types';
 import { newId } from '../lib/util';
 import { sampleModel, sampleTranscript } from '../samples/sample';
-import { deleteAnalysis, listAnalyses, loadAnalysis, saveAnalysis, type Analysis, type AnalysisSummary } from './history';
+import { deleteAnalysis, listAnalyses, loadAnalysis, saveAnalysis, summarize, type Analysis, type AnalysisSummary } from './history';
 import { useSettings } from './settings';
 
 export type Route =
@@ -22,7 +24,8 @@ export type Route =
   | { name: 'analysis'; id: string };
 
 export interface Failure {
-  kind: AiErrorKind | 'unknown';
+  /** `interrupted`: the page was reloaded while the report was being written. */
+  kind: AiErrorKind | 'interrupted' | 'unknown';
   message: string;
 }
 
@@ -62,6 +65,8 @@ interface Session {
   route: Route;
   history: AnalysisSummary[];
   current: Analysis | null;
+  /** Finished work the browser could not store, by analysis id. */
+  unsaved: Record<string, Analysis>;
   work: Work | null;
   reportJobs: ReportJob[];
   toasts: Toast[];
@@ -80,17 +85,65 @@ function routeHash(route: Route): string {
   return `#/${route.name}`;
 }
 
+const PENDING_KEY = 'superprocess.pendingReports';
+
+const isPending = (job: ReportJob): boolean => job.status !== 'error' || job.error?.kind === 'interrupted';
+
+/** The report requests a reload interrupted. They wait for the user: writing them again may cost money. */
+function restoreReportJobs(): ReportJob[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((job) => job && [job.id, job.analysisId, job.focusId, job.instructions, job.language].every((value) => typeof value === 'string'))
+      .map((job: ReportJob) => ({
+        id: job.id,
+        analysisId: job.analysisId,
+        focusId: job.focusId,
+        instructions: job.instructions,
+        language: job.language,
+        status: 'error',
+        chars: 0,
+        error: { kind: 'interrupted', message: '' },
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export const useSession = create<Session>(() => ({
   route: typeof location !== 'undefined' ? parseRoute(location.hash) : { name: 'home' },
   history: [],
   current: null,
+  unsaved: {},
   work: null,
-  reportJobs: [],
+  reportJobs: restoreReportJobs(),
   toasts: [],
 }));
 
 const set = useSession.setState;
 const get = useSession.getState;
+
+let pendingSaved = '';
+useSession.subscribe(({ reportJobs }) => {
+  const pending = JSON.stringify(
+    reportJobs.filter(isPending).map(({ id, analysisId, focusId, instructions, language }) => ({ id, analysisId, focusId, instructions, language })),
+  );
+  // Progress updates arrive many times a second and change nothing here.
+  if (pending === pendingSaved) return;
+  pendingSaved = pending;
+  try {
+    sessionStorage.setItem(PENDING_KEY, pending);
+  } catch {
+    // Without storage the warning before leaving the page still applies.
+  }
+});
+
+/** Whether closing or reloading the page now would lose something. */
+export function hasWorkAtRisk(): boolean {
+  const { work, reportJobs, unsaved } = get();
+  return work?.status === 'running' || reportJobs.some((job) => job.status !== 'error') || Object.keys(unsaved).length > 0;
+}
 
 export function navigate(route: Route): void {
   const hash = routeHash(route);
@@ -110,21 +163,66 @@ export function toFailure(error: unknown): Failure {
 }
 
 export async function refreshHistory(): Promise<void> {
-  set({ history: await listAnalyses() });
+  let stored = get().history;
+  try {
+    stored = await listAnalyses();
+  } catch {
+    // A store that cannot be read must not hide what is already listed.
+  }
+  const { unsaved } = get();
+  const held = Object.values(unsaved).map((analysis) => summarize(analysis));
+  const history = [...held, ...stored.filter((entry) => !(entry.id in unsaved))];
+  set({ history: history.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+}
+
+/** An analysis from the history, or the newer copy still waiting to be stored. */
+export async function findAnalysis(id: string): Promise<Analysis | undefined> {
+  return get().unsaved[id] ?? loadAnalysis(id);
 }
 
 export async function openAnalysis(id: string): Promise<void> {
   if (get().current?.id === id) return;
-  set({ current: (await loadAnalysis(id)) ?? null });
+  set({ current: (await findAnalysis(id)) ?? null });
 }
 
-async function persist(analysis: Analysis): Promise<void> {
-  await saveAnalysis(analysis);
-  set((state) => ({ current: state.current?.id === analysis.id || !state.current ? analysis : state.current }));
+function withoutUnsaved(id: string): Record<string, Analysis> {
+  const { [id]: _stored, ...rest } = get().unsaved;
+  return rest;
+}
+
+/**
+ * Stores an analysis. When the browser refuses (disk full, private window),
+ * the analysis is held in memory instead: it took an AI request to make.
+ */
+async function store(analysis: Analysis): Promise<boolean> {
+  let stored = true;
+  try {
+    await saveAnalysis(analysis);
+    set({ unsaved: withoutUnsaved(analysis.id) });
+  } catch {
+    stored = false;
+    set((state) => ({ unsaved: { ...state.unsaved, [analysis.id]: analysis } }));
+  }
   await refreshHistory();
+  return stored;
 }
 
-let writes: Promise<void> = Promise.resolve();
+let writes: Promise<unknown> = Promise.resolve();
+
+/** Runs changes to the history store one after another. */
+function enqueue<T>(run: () => Promise<T>): Promise<T> {
+  const result = writes.then(run, run);
+  writes = result;
+  return result;
+}
+
+/** Tries again to store an analysis the browser refused. Returns whether it worked. */
+export function storeUnsaved(id: string): Promise<boolean> {
+  return enqueue(async () => {
+    const analysis = get().unsaved[id];
+    return analysis ? store(analysis) : true;
+  });
+}
 
 /**
  * Applies a change to an analysis, whether or not it is the one on screen.
@@ -132,19 +230,17 @@ let writes: Promise<void> = Promise.resolve();
  * moment must each see the other's result instead of overwriting it.
  */
 export function updateAnalysis(id: string, change: (analysis: Analysis) => Analysis): Promise<void> {
-  const run = async (): Promise<void> => {
-    const base = get().current?.id === id ? get().current : await loadAnalysis(id);
+  return enqueue(async () => {
+    const base = get().current?.id === id ? get().current : await findAnalysis(id);
     if (!base) return;
     const next = change(base);
-    await saveAnalysis(next);
+    await store(next);
     if (get().current?.id === id) set({ current: next });
-    await refreshHistory();
-  };
-  writes = writes.then(run, run);
-  return writes;
+  });
 }
 
 export async function removeAnalysis(id: string): Promise<void> {
+  set({ unsaved: withoutUnsaved(id) });
   await deleteAnalysis(id);
   if (get().current?.id === id) set({ current: null });
   await refreshHistory();
@@ -154,6 +250,11 @@ let controller: AbortController | null = null;
 let lastRequest: AnalysisRequest | null = null;
 
 export async function startAnalysis(request: AnalysisRequest): Promise<void> {
+  // One at a time: a second one would take over the progress screen and the cancel button.
+  if (get().work?.status === 'running') {
+    navigate({ name: 'working' });
+    return;
+  }
   lastRequest = request;
   const settings = useSettings.getState();
   controller = new AbortController();
@@ -184,9 +285,8 @@ export async function startAnalysis(request: AnalysisRequest): Promise<void> {
       usage: result.usage,
       reports: [],
     };
-    await saveAnalysis(analysis);
+    await enqueue(() => store(analysis));
     set({ current: analysis, work: null });
-    await refreshHistory();
     navigate({ name: 'analysis', id: analysis.id });
   } catch (error) {
     if (isAbort(error)) {
@@ -216,10 +316,10 @@ export function retryAnalysis(): void {
 export async function openSample(): Promise<void> {
   const language = useSettings.getState().uiLanguage;
   const id = `sample-${language}`;
-  let analysis = await loadAnalysis(id);
+  let analysis = await findAnalysis(id);
   if (!analysis) {
     const model = sampleModel(language);
-    analysis = {
+    const sample: Analysis = {
       id,
       createdAt: new Date().toISOString(),
       title: model.name,
@@ -233,7 +333,8 @@ export async function openSample(): Promise<void> {
       reports: [],
       sample: true,
     };
-    await persist(analysis);
+    await enqueue(() => store(sample));
+    analysis = sample;
   }
   set({ current: analysis });
   navigate({ name: 'analysis', id });
@@ -249,7 +350,7 @@ export interface ReportRequest {
 /** Queues one report per request and writes them, several at a time. */
 export async function startReports(analysisId: string, requests: ReportRequest[], language: string): Promise<void> {
   const settings = useSettings.getState();
-  const analysis = get().current?.id === analysisId ? get().current : await loadAnalysis(analysisId);
+  const analysis = get().current?.id === analysisId ? get().current : await findAnalysis(analysisId);
   if (!analysis || requests.length === 0) return;
 
   const jobs: ReportJob[] = requests.map((request) => ({
@@ -308,6 +409,14 @@ export async function startReports(analysisId: string, requests: ReportRequest[]
       reportControllers.delete(job.id);
     }
   });
+}
+
+/** Writes a report again that a reload interrupted. */
+export async function retryReportJob(id: string): Promise<void> {
+  const job = get().reportJobs.find((item) => item.id === id);
+  if (!job) return;
+  dismissReportJob(id);
+  await startReports(job.analysisId, [{ focusId: job.focusId, instructions: job.instructions }], job.language);
 }
 
 /** Cancels a running job or removes a waiting or failed one. */

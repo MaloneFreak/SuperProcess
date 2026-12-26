@@ -18,6 +18,7 @@ export function failureText(t: TFunction, failure: Failure, model: string, local
     'server',
     'notConfigured',
     'aborted',
+    'interrupted',
   ];
   const key = known.includes(failure.kind) ? failure.kind : 'unknown';
   return t(`error.${key}`, { model, message: failure.message });

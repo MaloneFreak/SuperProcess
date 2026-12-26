@@ -13,12 +13,11 @@ import { DIAGRAM_STYLES, getTheme, type DiagramStyle } from '../../core/render/t
 import { saveFile } from '../../lib/save';
 import { cx } from '../../lib/util';
 import type { Analysis } from '../../state/history';
-import { loadAnalysis } from '../../state/history';
-import { navigate, toast, updateAnalysis, useSession } from '../../state/session';
+import { findAnalysis, navigate, storeUnsaved, toast, updateAnalysis, useSession } from '../../state/session';
 import { DIAGRAM_FORMATS, isDark, useSettings } from '../../state/settings';
 import { DiagramViewer } from '../components/DiagramViewer';
 import { ReportsPanel } from '../components/Reports';
-import { Badge, Button, Card, Segmented, Spinner, type Tone } from '../components/ui';
+import { Badge, Button, Card, Notice, Segmented, Spinner, type Tone } from '../components/ui';
 
 type Tab = 'overview' | 'quality' | 'notes' | 'step';
 
@@ -152,7 +151,10 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
   const current = useSession((state) => state.current);
+  const unsaved = useSession((state) => id in state.unsaved);
   const [missing, setMissing] = useState(false);
+  const [failure, setFailure] = useState<Error | null>(null);
+  const [storing, setStoring] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [selected, setSelected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -165,11 +167,16 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     setSelected(null);
     setTab('overview');
     if (useSession.getState().current?.id !== id) {
-      void loadAnalysis(id).then((loaded) => {
-        if (cancelled) return;
-        if (loaded) useSession.setState({ current: loaded });
-        else setMissing(true);
-      });
+      findAnalysis(id).then(
+        (loaded) => {
+          if (cancelled) return;
+          if (loaded) useSession.setState({ current: loaded });
+          else setMissing(true);
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailure(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
     }
     return () => {
       cancelled = true;
@@ -194,6 +201,9 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     [model, layout, theme, selected, dark],
   );
 
+  // Shown by the error boundary, like a record that cannot be drawn.
+  if (failure) throw failure;
+  if (analysis && !model) throw new Error('The record has no process model.');
   if (missing) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
@@ -222,6 +232,14 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     } finally {
       setSaving(false);
     }
+  };
+
+  const storeAgain = async (): Promise<void> => {
+    setStoring(true);
+    const stored = await storeUnsaved(analysis.id);
+    setStoring(false);
+    if (stored) toast(t('result.stored'));
+    else toast(t('result.storeFailed'), 'error');
   };
 
   const rename = (title: string): void => {
@@ -254,6 +272,19 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       <button type="button" onClick={() => navigate({ name: 'home' })} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg">
         <ArrowLeft size={15} /> {t('result.allAnalyses')}
       </button>
+
+      {unsaved && (
+        <div className="mb-4" data-testid="unsaved">
+          <Notice tone="warn" icon={<TriangleAlert size={16} className="text-warn" />}>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="min-w-0 flex-1">{t('result.unsaved')}</span>
+              <Button size="sm" busy={storing} onClick={() => void storeAgain()} data-testid="save-again">
+                {t('result.storeAgain')}
+              </Button>
+            </div>
+          </Notice>
+        </div>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1">
