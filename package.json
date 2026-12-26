@@ -1,7 +1,7 @@
 {
   "name": "superprocess",
   "productName": "SuperProcess",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Turn meeting transcripts and existing diagrams into clean BPMN 2.0 process maps (Visio, BPMN, draw.io) and AI-written process reports.",
   "license": "MIT",

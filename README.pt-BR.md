@@ -170,7 +170,8 @@ O SuperProcess é novo. O que foi e o que não foi verificado:
 - O gravador de Visio é testado lendo de volta os arquivos gerados e abrindo-os no LibreOffice Draw. Ele ainda não foi aberto no Microsoft Visio em si; se o Visio apontar algum problema, abra uma issue com o arquivo.
 - O gravador de draw.io é testado lendo de volta os arquivos e contra as definições de formas BPMN do próprio draw.io. Os arquivos ainda não foram abertos no draw.io em si.
 - O app de desktop é aberto e percorrido automaticamente no Linux, no Windows e no macOS (Apple silicon). Esses testes não cobrem os instaladores nem a janela nativa "Salvar como".
-- Os provedores de IA são testados contra respostas simuladas que seguem os protocolos documentados, não contra os serviços reais.
+- Os provedores de IA são testados contra respostas simuladas que seguem os protocolos documentados, não contra os serviços reais. Mapas e relatórios também foram experimentados à mão com o Gemini Flash-Lite e o Gemma 4, ligados diretamente ao Google. A conexão com o OpenRouter ainda não foi experimentada com o serviço real.
+- A comparação com a reunião também é feita pela IA. Ela encontra muitas omissões, mas não todas, então peça a quem faz o trabalho que revise o mapa.
 - Os relatórios em PDF usam uma fonte que cobre latim, cirílico e grego. Para outros alfabetos, use Word ou HTML.
 - Arquivos `.vsd` antigos precisam ser salvos como `.vsdx` antes. Áudio não é transcrito: adicione a transcrição.
 
