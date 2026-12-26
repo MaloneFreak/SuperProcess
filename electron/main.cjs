@@ -77,6 +77,16 @@ function askBeforeLeaving(window) {
   });
 }
 
+/**
+ * On Windows and Linux, Chromium downloads a spelling dictionary from a Google
+ * server when the app opens. Neither the window's `spellcheck: false` nor
+ * turning the session's spell checker off prevents that: only having no
+ * language to check does.
+ */
+function preventDictionaryDownload() {
+  session.defaultSession.setSpellCheckerLanguages([]);
+}
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1360,
@@ -121,6 +131,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
+    preventDictionaryDownload();
     serveApp();
     relaxCors();
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
