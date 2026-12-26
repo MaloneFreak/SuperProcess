@@ -9,11 +9,13 @@ const RETRY_DELAYS_MS = [1_000, 3_000, 9_000, 20_000, 30_000];
  */
 const MAX_RETRY_WAIT_MS = 65_000;
 
+/** An exhausted balance or daily quota, which does not come back within a minute. */
+const USED_UP = /insufficient_quota|per.?day/i;
+
 /** How long to wait before trying a failed request again, or null when trying again cannot help. */
 function retryDelay(status: number, headers: Headers, body: string, attempt: number): number | null {
   if (status !== 408 && status !== 429 && status < 500) return null;
-  // An exhausted balance or daily quota does not come back within a minute.
-  if (/insufficient_quota|PerDay/.test(body)) return null;
+  if (USED_UP.test(body)) return null;
   const header = headers.get('retry-after');
   let asked = header ? Number(header) * 1_000 : NaN;
   if (header && Number.isNaN(asked)) asked = Date.parse(header) - Date.now();
@@ -86,14 +88,15 @@ async function send(url: string, init: RequestInit): Promise<Sent> {
   }
   detail = detail.slice(0, 400) || response.statusText;
   const status = response.status;
-  return { error: new AiError(errorKind(status, detail), detail, status), headers: response.headers, body };
+  return { error: new AiError(errorKind(status, detail, body), detail, status), headers: response.headers, body };
 }
 
-function errorKind(status: number, detail: string): AiErrorKind {
+function errorKind(status: number, detail: string, body: string): AiErrorKind {
   if (status === 401 || status === 403) return 'auth';
   // Google answers a wrong key with 400.
   if (status === 400 && /api key|authorization header/i.test(detail)) return 'auth';
   if (status === 404) return 'modelNotFound';
+  if (status === 402 || (status === 429 && USED_UP.test(body))) return 'noCredit';
   if (status === 429) return 'rateLimit';
   if (status === 413 || /context length|context window|too long|maximum context|too many tokens/i.test(detail)) return 'tooLong';
   if (status === 503 || status === 529) return 'overloaded';

@@ -69,6 +69,8 @@ export interface AiProvider {
 export type AiErrorKind =
   | 'auth'
   | 'rateLimit'
+  /** Waiting a moment does not help: no credit for this model, or no free requests left today. */
+  | 'noCredit'
   | 'network'
   | 'modelNotFound'
   /** The endpoint does not list its models: a server without that list, a wrong address, or a key it does not know. */

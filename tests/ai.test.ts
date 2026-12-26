@@ -437,12 +437,16 @@ describe('OpenAI-compatible provider', () => {
       let calls = mockFetch(() => busy(503));
       await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'overloaded', status: 503 });
       expect(calls).toHaveLength(6);
-      for (const response of [
-        () => busy(429, { 'retry-after': '3600' }),
-        () => busy(429, {}, { error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }),
-      ]) {
+      const hopeless: [() => Response, string][] = [
+        [() => busy(429, { 'retry-after': '3600' }), 'rateLimit'],
+        [() => busy(429, {}, { error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }), 'noCredit'],
+        [() => busy(429, {}, [{ error: { message: 'quota', details: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }, { retryDelay: '20s' }] } }]), 'noCredit'],
+        [() => busy(429, {}, { error: { message: 'Rate limit exceeded: free-models-per-day' } }), 'noCredit'],
+        [() => busy(402, {}, { error: { message: 'Insufficient credits', code: 402 } }), 'noCredit'],
+      ];
+      for (const [response, kind] of hopeless) {
         calls = mockFetch(response);
-        await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'rateLimit' });
+        await expect(settle(provider().chat(request({ schema: undefined })))).rejects.toMatchObject({ kind });
         expect(calls).toHaveLength(1);
       }
       calls = mockFetch(() => busy(401));
@@ -469,6 +473,16 @@ describe('OpenAI-compatible provider', () => {
     await provider().test();
     mockFetch(() => json({ data: [{ id: 'other' }] }));
     await expect(provider().test()).rejects.toMatchObject({ kind: 'modelNotFound' });
+  });
+
+  it('checks the key where the list of models is open to anybody', async () => {
+    const router = new OpenAiCompatibleProvider({ ...defaultConfig('openrouter'), apiKey: 'wrong', model: 'm-1' });
+    let calls = mockFetch((call) => (call.url.endsWith('/key') ? json({ error: { message: 'User not found.', code: 401 } }, 401) : json({ data: [{ id: 'm-1' }] })));
+    await expect(router.test()).rejects.toMatchObject({ kind: 'auth' });
+    calls = mockFetch((call) => (call.url.endsWith('/key') ? json({ data: { usage: 0 } }) : json({ data: [{ id: 'm-1' }] })));
+    await router.test();
+    expect(calls.map((call) => call.url)).toEqual(['https://openrouter.ai/api/v1/key', 'https://openrouter.ai/api/v1/models']);
+    expect(calls[0].headers.authorization).toBe('Bearer wrong');
   });
 
   it('asks the model itself when the endpoint does not list its models', async () => {

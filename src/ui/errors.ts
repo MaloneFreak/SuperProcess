@@ -8,6 +8,7 @@ export function failureText(t: TFunction, failure: Failure, model: string, local
   const known = [
     'auth',
     'rateLimit',
+    'noCredit',
     'network',
     'modelNotFound',
     'noModelList',

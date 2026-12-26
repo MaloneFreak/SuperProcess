@@ -166,6 +166,7 @@
   "error": {
     "auth": "El proveedor de IA rechazó la clave de API. Revísala en Ajustes.",
     "rateLimit": "El proveedor de IA está limitando las solicitudes en este momento. Espera un instante y vuelve a intentarlo.",
+    "noCredit": "Tu cuenta en el proveedor no tiene crédito para este modelo, o se agotó el límite gratuito de hoy. Añade crédito, elige otro modelo en Ajustes o inténtalo mañana.",
     "network": "No se pudo contactar con la IA. Comprueba tu conexión a internet.",
     "networkLocal": "No se pudo contactar con el servidor local de IA. Comprueba que está en ejecución y acepta solicitudes de esta aplicación.",
     "modelNotFound": "El modelo “{{model}}” no está disponible. Elige otro en Ajustes.",

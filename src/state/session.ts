@@ -281,7 +281,7 @@ function keepAnswers(change: () => Promise<void>): void {
 }
 
 /** Failures that say nothing about the answers received before them. */
-const PASSING: ReadonlySet<Failure['kind']> = new Set(['auth', 'rateLimit', 'network', 'overloaded', 'server', 'modelNotFound', 'badRequest']);
+const PASSING: ReadonlySet<Failure['kind']> = new Set(['auth', 'rateLimit', 'noCredit', 'network', 'overloaded', 'server', 'modelNotFound', 'badRequest']);
 
 export async function startAnalysis(request: AnalysisRequest): Promise<void> {
   // One at a time: a second one would take over the progress screen and the cancel button.
