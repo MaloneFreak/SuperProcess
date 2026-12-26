@@ -1,6 +1,6 @@
 /** Finished work is kept when the browser, the page or a stored record fails. */
 import { expect, test, type Page } from '@playwright/test';
-import { mockAnthropic, setUpWithClaude, setUpWithoutAi } from './helpers';
+import { isReview, mockAnthropic, setUpWithClaude, setUpWithoutAi } from './helpers';
 
 async function analyzeSample(page: Page): Promise<void> {
   await page.getByTestId('use-sample').click();
@@ -34,7 +34,8 @@ test('an analysis the browser cannot store is shown and can be stored later', as
 
   await page.reload();
   await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment');
-  expect(requests).toHaveLength(1);
+  // Storing it again did not ask the AI again.
+  expect(requests.filter((r) => !isReview(r.body))).toHaveLength(1);
 });
 
 test('reloading while reports are written warns first and keeps the requests', async ({ page }) => {

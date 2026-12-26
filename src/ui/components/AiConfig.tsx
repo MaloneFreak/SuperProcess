@@ -67,7 +67,7 @@ export function AiConfig({ value, onChange }: { value: ProviderConfig; onChange:
     try {
       const list = await createProvider({ ...value, model: value.model || 'x' }).listModels();
       setModels(list);
-      if (!value.model && list.length > 0) onChange({ ...value, model: suggestModel(list.map((m) => m.id)) });
+      if (!value.model && list.length > 0) onChange({ ...value, model: suggestModel(list.map((m) => m.id), info.preferred) });
     } catch (error) {
       setTest({ status: 'error', failure: toFailure(error) });
     } finally {

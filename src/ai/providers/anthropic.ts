@@ -27,7 +27,9 @@ function toAiError(error: unknown): AiError {
     return new AiError(tooLong ? 'tooLong' : 'badRequest', error.message, error.status);
   }
   if (error instanceof Anthropic.APIConnectionError) return new AiError('network', error.message);
-  if (error instanceof Anthropic.APIError) return new AiError('server', error.message, error.status);
+  if (error instanceof Anthropic.APIError) {
+    return new AiError(error.status === 503 || error.status === 529 ? 'overloaded' : 'server', error.message, error.status);
+  }
   return new AiError('server', error instanceof Error ? error.message : String(error));
 }
 

@@ -438,3 +438,33 @@ describe('random collaborations', () => {
     expect(tally.crowdedLabels / tally.labels).toBeLessThan(0.03);
   }, 120_000);
 });
+
+describe('several events on one activity', () => {
+  it('keeps their names apart', () => {
+    const { model } = normalizeModel({
+      lanes: ['Ops'],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Parcel announced', lane: 'Ops' },
+        { id: 'w', type: 'task', name: 'Wait for parcel', lane: 'Ops' },
+        { id: 'b1', type: 'boundaryEvent', eventKind: 'timer', attachedTo: 'w', interrupting: false, name: '15 days without parcel', lane: 'Ops' },
+        { id: 'b2', type: 'boundaryEvent', eventKind: 'timer', attachedTo: 'w', name: '25 days without parcel', lane: 'Ops' },
+        { id: 'r', type: 'task', name: 'Send reminder', lane: 'Ops' },
+        { id: 'e', type: 'endEvent', name: 'Parcel received', lane: 'Ops' },
+        { id: 'x', type: 'endEvent', name: 'Case abandoned', lane: 'Ops' },
+        { id: 'y', type: 'endEvent', name: 'Reminder sent', lane: 'Ops' },
+      ],
+      flows: [
+        { from: 's', to: 'w' },
+        { from: 'w', to: 'e' },
+        { from: 'b1', to: 'r' },
+        { from: 'r', to: 'y' },
+        { from: 'b2', to: 'x' },
+      ],
+    });
+    const layout = layoutProcess(model);
+    check(model, layout);
+    const area = (id: string): Box => textBox(layout.nodes[id].label!);
+    expect(overlap(area('b1'), area('b2'))).toBe(false);
+    for (const id of ['b1', 'b2']) expect(overlap(area(id), layout.nodes.w), `the name of ${id} covers the activity`).toBe(false);
+  });
+});

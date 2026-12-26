@@ -16,7 +16,7 @@
 
 1. **You add material.** A transcript of the meeting where people explained how the work is done (`.vtt`, `.srt`, `.txt`, `.docx`, `.pdf`, speech-to-text `.json`), an existing diagram (`.vsdx`, `.bpmn`, `.drawio`), or both.
 2. **An AI maps the process.** It reads everything, reconstructs the process as it runs today and writes it as a BPMN 2.0 model: lanes, tasks, gateways, events, external parties and message flows, with the systems, documents, durations and pain points mentioned for each step.
-3. **SuperProcess checks and draws it.** The model is checked against 25 BPMN rules, corrected where needed, and laid out automatically with swimlanes and orthogonal flows.
+3. **SuperProcess checks and draws it.** The model is checked against 25 BPMN rules, compared rule by rule with what was said in the meeting, corrected where needed, and laid out automatically with swimlanes and orthogonal flows.
 4. **You save it** as Visio, BPMN 2.0, draw.io, SVG, PNG or PDF.
 5. **You ask for reports.** Pick one or several angles (cost reduction, compliance gaps, auditability, risk and control, data protection, automation and 12 more, or describe your own). The reports are written in parallel and saved as Word, PDF, HTML or Markdown.
 
@@ -73,7 +73,7 @@ A starting point by available memory (any model in your Ollama library can be us
 | 16 GB | `qwen3:8b`, `gemma3:12b`, `qwen3:14b` |
 | 24–32 GB | `gpt-oss:20b`, `gemma3:27b`, `qwen3:32b` |
 
-Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part; nothing is cut silently.
+Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part, for the map as well as for the reports; nothing is cut silently. Use a context window of 16,384 tokens or more when your computer can take it: with 8,192 a long meeting leaves no room to compare the map with it.
 
 > Using the web app with Ollama? Ollama only answers sites it trusts. Set the environment variable `OLLAMA_ORIGINS` to the address of the site (for example `https://malonefreak.github.io`) and restart Ollama. The desktop app does not need this.
 
@@ -170,7 +170,8 @@ SuperProcess is new. What has and has not been verified:
 - The Visio writer is tested by reading its files back and by opening them in LibreOffice Draw. It has not yet been opened in Microsoft Visio itself; if Visio reports a problem, please open an issue with the file.
 - The draw.io writer is tested by reading its files back and against draw.io's own BPMN shape definitions. The files have not been opened in draw.io itself.
 - The desktop app is opened and driven automatically on Linux, Windows and macOS (Apple silicon). The installers themselves and the native "Save as" window are not covered by those tests.
-- AI providers are tested against scripted responses that follow their documented protocols, not against the live services.
+- The automated tests run AI providers against scripted responses that follow their documented protocols, not against the live services. Maps and reports have also been tried by hand with Gemini Flash-Lite and Gemma 4, through an adapter that speaks the OpenAI protocol.
+- The comparison with the meeting is made by the AI too. It finds many omissions, not all of them, so have the people who do the work review the map.
 - PDF reports use a font that covers Latin, Cyrillic and Greek. For other scripts, use Word or HTML.
 - Legacy `.vsd` files must be saved as `.vsdx` first. Audio is not transcribed: add the transcript.
 

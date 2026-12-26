@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { download, mockAnthropic, setUpWithClaude, setUpWithoutAi, simplePdf, usePlainDownloads } from './helpers';
+import { download, isReview, mockAnthropic, setUpWithClaude, setUpWithoutAi, simplePdf, usePlainDownloads } from './helpers';
 
 test.beforeEach(async ({ context, page }) => {
   await usePlainDownloads(context);
@@ -74,7 +74,7 @@ test('maps a process with the AI and saves the diagram in every format', async (
   await expect(page.locator('[data-testid=diagram] svg .sp-node')).toHaveCount(24);
 
   // The request is what the Claude API expects, with the user's context included.
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(2);
   const { body, authorization, beta } = requests[0];
   expect(authorization).toBe('Bearer sk-ant-test-key');
   expect(beta).toContain('server-side-fallback-2026-07-01');
@@ -85,6 +85,9 @@ test('maps a process with the AI and saves the diagram in every format', async (
   expect(sources.text).toContain('accounts-payable-meeting.vtt');
   expect(sources.text).toContain('<user_notes>\nWe are subject to SOX.\n</user_notes>');
   expect(instruction.text).toContain('Map the process');
+  // The second one has the finished model compared with the same sources.
+  expect(isReview(requests[1].body)).toBe(true);
+  expect(requests[1].body.messages[0].content[0].text).toBe(sources.text);
 
   // The main button saves in the format chosen on the start screen.
   const bpmn = await download(page, () => page.getByTestId('save-diagram').click());
@@ -127,7 +130,7 @@ test('writes several reports at once, shows them and saves them', async ({ page 
   await expect(page.getByTestId('report-job')).toHaveCount(0);
 
   // One request per report, each with its own brief over the same cached context.
-  const reports = requests.slice(1);
+  const reports = requests.filter((r) => r.body.system.includes('principal consultant'));
   expect(reports).toHaveLength(3);
   const briefs = reports.map((r) => r.body.messages[0].content[1].text);
   expect(briefs.join('\n')).toContain('Angle: cost reduction');

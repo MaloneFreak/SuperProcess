@@ -1264,7 +1264,10 @@ export function layoutProcess(model: ProcessModel): DiagramLayout {
     }
     nodes[n.node.id] = { id: n.node.id, x: round(n.x), y: round(n.y), width: n.w, height: n.h, label };
     for (const b of n.boundary) {
-      // The name goes below the activity's edge, to the left of the event.
+      // The name goes below the activity's edge, to the left of the event. Of
+      // several events, the rightmost has its name beyond the activity instead,
+      // where it does not run into its neighbour's.
+      const beyond = n.boundary.length > 1 && b.slot === 0;
       const lines = b.node.name
         ? wrapText(b.node.name, { fontSize: M.labelFont, maxWidth: 84, maxLines: 2 })
         : [];
@@ -1274,7 +1277,12 @@ export function layoutProcess(model: ProcessModel): DiagramLayout {
         y: round(b.cy - M.boundarySize / 2),
         width: M.boundarySize,
         height: M.boundarySize,
-        label: lines.length > 0 ? textBlock(lines, b.cx - M.boundarySize / 2 - 4, b.cy + 3, 'end') : null,
+        label:
+          lines.length === 0
+            ? null
+            : beyond
+              ? textBlock(lines, n.x + n.w + 5, b.cy - 9, 'start')
+              : textBlock(lines, b.cx - M.boundarySize / 2 - 4, b.cy + 3, 'end'),
       };
     }
   }
