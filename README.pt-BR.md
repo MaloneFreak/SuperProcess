@@ -136,6 +136,10 @@ npm run build && npm run e2e
 ```
 
 ```bash
+npm run build && npm run e2e:desktop
+```
+
+```bash
 npm run desktop
 ```
 
@@ -149,9 +153,9 @@ npm run desktop
 | `src/ai` | Provedores (Claude pelo SDK oficial, compatíveis com OpenAI, Ollama), prompts e o pipeline de análise |
 | `src/ui`, `src/state` | A interface em React e o seu estado |
 | `electron` | O programa de desktop |
-| `tests`, `e2e` | Testes unitários e testes no navegador |
+| `tests`, `e2e`, `e2e-desktop` | Testes unitários, testes no navegador e testes do app de desktop |
 
-Os testes unitários cobrem o modelo, o layout (nenhuma forma sobreposta, nenhum fluxo atravessando uma forma), a ida e volta por todos os formatos de arquivo e a camada de IA contra respostas simuladas. Os testes de ponta a ponta dirigem o app compilado em um navegador real.
+Os testes unitários cobrem o modelo, o layout (nenhuma forma sobreposta, nenhum fluxo atravessando uma forma), a ida e volta por todos os formatos de arquivo e a camada de IA contra respostas simuladas. Os testes de ponta a ponta dirigem o app compilado em um navegador real, e os do desktop abrem o app empacotado no Linux, no Windows e no macOS. Para testar com uma IA de verdade, siga o [roteiro](docs/teste-ia-real/roteiro.md).
 
 ## Publicação
 
@@ -165,7 +169,7 @@ O SuperProcess é novo. O que foi e o que não foi verificado:
 
 - O gravador de Visio é testado lendo de volta os arquivos gerados e abrindo-os no LibreOffice Draw. Ele ainda não foi aberto no Microsoft Visio em si; se o Visio apontar algum problema, abra uma issue com o arquivo.
 - O gravador de draw.io é testado lendo de volta os arquivos e contra as definições de formas BPMN do próprio draw.io. Os arquivos ainda não foram abertos no draw.io em si.
-- O app de desktop foi compilado e executado no Linux. Os builds de Windows e macOS são produzidos pelo workflow de release e ainda não foram executados.
+- O app de desktop é aberto e percorrido automaticamente no Linux, no Windows e no macOS (Apple silicon). Esses testes não cobrem os instaladores nem a janela nativa "Salvar como".
 - Os provedores de IA são testados contra respostas simuladas que seguem os protocolos documentados, não contra os serviços reais.
 - Os relatórios em PDF usam uma fonte que cobre latim, cirílico e grego. Para outros alfabetos, use Word ou HTML.
 - Arquivos `.vsd` antigos precisam ser salvos como `.vsdx` antes. Áudio não é transcrito: adicione a transcrição.

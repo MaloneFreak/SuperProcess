@@ -136,6 +136,10 @@ npm run build && npm run e2e
 ```
 
 ```bash
+npm run build && npm run e2e:desktop
+```
+
+```bash
 npm run desktop
 ```
 
@@ -149,9 +153,9 @@ npm run desktop
 | `src/ai` | Providers (Claude through the official SDK, OpenAI-compatible, Ollama), prompts and the analysis pipeline |
 | `src/ui`, `src/state` | The React interface and its state |
 | `electron` | The desktop shell |
-| `tests`, `e2e` | Unit tests and browser tests |
+| `tests`, `e2e`, `e2e-desktop` | Unit tests, browser tests and desktop app tests |
 
-The unit tests cover the model, the layout (no overlapping shapes, no flow through a shape), round trips through every file format and the AI layer against scripted responses. The end-to-end tests drive the built app in a real browser.
+The unit tests cover the model, the layout (no overlapping shapes, no flow through a shape), round trips through every file format and the AI layer against scripted responses. The end-to-end tests drive the built app in a real browser, and the desktop tests open the packaged app on Linux, Windows and macOS. To test with a real AI, follow the [test script](docs/teste-ia-real/roteiro.md) (in Portuguese).
 
 ## Deploying
 
@@ -165,7 +169,7 @@ SuperProcess is new. What has and has not been verified:
 
 - The Visio writer is tested by reading its files back and by opening them in LibreOffice Draw. It has not yet been opened in Microsoft Visio itself; if Visio reports a problem, please open an issue with the file.
 - The draw.io writer is tested by reading its files back and against draw.io's own BPMN shape definitions. The files have not been opened in draw.io itself.
-- The desktop app has been built and run on Linux. The Windows and macOS builds are produced by the release workflow and have not been run yet.
+- The desktop app is opened and driven automatically on Linux, Windows and macOS (Apple silicon). The installers themselves and the native "Save as" window are not covered by those tests.
 - AI providers are tested against scripted responses that follow their documented protocols, not against the live services.
 - PDF reports use a font that covers Latin, Cyrillic and Greek. For other scripts, use Word or HTML.
 - Legacy `.vsd` files must be saved as `.vsdx` first. Audio is not transcribed: add the transcript.
