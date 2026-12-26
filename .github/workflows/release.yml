@@ -50,7 +50,9 @@ jobs:
   release:
     name: Attach the files to the release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    # When GitHub has no machine free for one system, the others still get their
+    # files; running the failed job again adds the rest.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
