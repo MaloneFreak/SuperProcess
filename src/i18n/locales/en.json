@@ -166,6 +166,7 @@
   "error": {
     "auth": "The AI provider rejected the API key. Check it in Settings.",
     "rateLimit": "The AI provider is limiting requests right now. Wait a moment and try again.",
+    "noCredit": "Your account with the provider has no credit for this model, or today’s free limit is used up. Add credit, choose another model in Settings, or try again tomorrow.",
     "network": "The AI could not be reached. Check your internet connection.",
     "networkLocal": "The local AI server could not be reached. Make sure it is running and accepts requests from this app.",
     "modelNotFound": "The model “{{model}}” is not available. Choose another one in Settings.",

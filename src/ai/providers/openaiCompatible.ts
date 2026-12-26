@@ -161,6 +161,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
+    // OpenRouter lists its models to anybody, so the list does not tell whether the key is right.
+    if (this.config.provider === 'openrouter') await request(joinUrl(this.config.baseUrl, 'key'), { headers: this.headers(), signal });
     const response = await request(joinUrl(this.config.baseUrl, 'models'), { headers: this.headers(), signal }).catch((error: unknown) => {
       // No model was asked for, so none can be missing. Google also answers this way when it does not accept the key.
       throw error instanceof AiError && error.status === 404 ? new AiError('noModelList', error.message, 404) : error;
