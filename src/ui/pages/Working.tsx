@@ -64,6 +64,11 @@ export function WorkingPage(): ReactNode {
           <p className="mt-2 leading-relaxed text-muted" data-testid="work-error">
             {failureText(t, work.error, model, aiIsLocal())}
           </p>
+          {work.resumes && (
+            <p className="mt-2 text-[13px] leading-relaxed text-muted" data-testid="work-resumes">
+              {t('working.resumes')}
+            </p>
+          )}
           <div className="mt-6 flex justify-center gap-2">
             <Button
               onClick={() => {

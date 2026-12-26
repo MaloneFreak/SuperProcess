@@ -159,7 +159,8 @@
     "found_one": "{{count}} paso encontrado hasta ahora",
     "found_other": "{{count}} pasos encontrados hasta ahora",
     "hint": "Los modelos en la nube suelen tardar menos de un minuto. Los modelos locales pueden tardar varios minutos.",
-    "errorTitle": "El análisis no terminó"
+    "errorTitle": "El análisis no terminó",
+    "resumes": "Lo que ya se hizo está guardado en este equipo: al intentarlo de nuevo, el análisis continúa donde se detuvo."
   },
   "error": {
     "auth": "El proveedor de IA rechazó la clave de API. Revísala en Ajustes.",
@@ -308,6 +309,7 @@
     "emptyLaneRemoved": "Se eliminó el carril vacío “{{name}}”.",
     "messageFlowDropped": "Se eliminó un flujo de mensaje no válido ({{from}} → {{to}}).",
     "messageFlowReversed": "Se invirtió el sentido de un mensaje: ahora va de “{{from}}” a “{{to}}”.",
+    "approvalFirst": "“{{next}}” ahora va antes de “{{step}}”, que depende de esa aprobación.",
     "externalRemoved": "Se eliminó el participante externo “{{name}}”, que no intercambiaba mensajes."
   },
   "reports": {

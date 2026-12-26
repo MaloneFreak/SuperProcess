@@ -3,6 +3,7 @@
  * history list plus one record per analysis with its model, sources and reports.
  */
 import { createStore, del, get, set } from 'idb-keyval';
+import type { Answers } from '../ai/resume';
 import type { Usage } from '../ai/types';
 import type { SourceDocument } from '../core/import';
 import type { Repair } from '../core/model/normalize';
@@ -105,8 +106,25 @@ export async function deleteAnalysis(id: string): Promise<void> {
   await set(INDEX_KEY, index.filter((entry) => entry.id !== id), store);
 }
 
+/** Answers of an analysis that did not finish. They are of no use once the user has moved on. */
+const ANSWERS_KEY = '__answers__';
+const KEEP_ANSWERS_MS = 24 * 60 * 60 * 1000;
+
+export async function loadAnswers(): Promise<Answers> {
+  const saved = await get<{ at: number; answers: Answers }>(ANSWERS_KEY, store);
+  return saved && Date.now() - saved.at < KEEP_ANSWERS_MS ? saved.answers : {};
+}
+
+export async function saveAnswers(answers: Answers): Promise<void> {
+  await set(ANSWERS_KEY, { at: Date.now(), answers }, store);
+}
+
+export async function clearAnswers(): Promise<void> {
+  await del(ANSWERS_KEY, store);
+}
+
 export async function clearHistory(): Promise<void> {
   const index = await readIndex();
-  await Promise.all(index.map((entry) => del(entry.id, store)));
+  await Promise.all([...index.map((entry) => del(entry.id, store)), clearAnswers()]);
   await set(INDEX_KEY, [], store);
 }

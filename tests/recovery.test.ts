@@ -1,10 +1,13 @@
 /** Finished work must survive a browser that cannot store it, a reload and a second start. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalyzeResult } from '../src/ai/pipeline';
+import type { Answers } from '../src/ai/resume';
+import type { AiProvider } from '../src/ai/types';
 import type { Analysis } from '../src/state/history';
 
 const db = new Map<string, Analysis>();
 let diskFull = false;
+let kept: Answers = {};
 vi.mock('../src/state/history', async (original) => ({
   ...(await original<typeof import('../src/state/history')>()),
   loadAnalysis: async (id: string) => db.get(id),
@@ -16,6 +19,17 @@ vi.mock('../src/state/history', async (original) => ({
     db.delete(id);
   },
   listAnalyses: async () => [],
+  loadAnswers: async () => structuredClone(kept),
+  saveAnswers: async (answers: Answers) => {
+    kept = structuredClone(answers);
+  },
+  clearAnswers: async () => {
+    kept = {};
+  },
+  clearHistory: async () => {
+    db.clear();
+    kept = {};
+  },
 }));
 
 const analyze = vi.fn();
@@ -29,11 +43,11 @@ const request = { sources: [], notes: '', format: 'vsdx' as const };
 const never = (): Promise<never> => new Promise(() => {});
 
 /** Loads the app state afresh, as opening or reloading the page does. */
-async function openPage(): Promise<typeof import('../src/state/session')> {
+async function openPage(ai: 'anthropic' | 'ollama' = 'anthropic'): Promise<typeof import('../src/state/session')> {
   vi.resetModules();
   const { useSettings } = await import('../src/state/settings');
   const { defaultConfig } = await import('../src/ai/registry');
-  useSettings.setState({ ai: { ...defaultConfig('anthropic'), apiKey: 'k' } });
+  useSettings.setState({ ai: { ...defaultConfig(ai), apiKey: 'k', model: 'm' } });
   return import('../src/state/session');
 }
 
@@ -41,6 +55,7 @@ describe('work that must not be lost', () => {
   beforeEach(() => {
     db.clear();
     diskFull = false;
+    kept = {};
     sessionStorage.clear();
     location.hash = '';
     analyze.mockReset().mockImplementation(async () => mapped());
@@ -113,6 +128,70 @@ describe('work that must not be lost', () => {
     expect(hasWorkAtRisk()).toBe(false);
   });
 
+  describe('an analysis that fails on the way', () => {
+    /** Answers the AI gave; `last` fails the analysis after it was asked. */
+    let given: string[] = [];
+    const steps = (last: () => unknown) => async (provider: AiProvider) => {
+      for (const prompt of ['notes 1', 'notes 2']) await provider.chat({ system: '', context: '', prompt });
+      await last();
+      return mapped();
+    };
+    const fail = (kind: 'network' | 'invalidOutput') => async () => {
+      const { AiError } = await import('../src/ai/types');
+      throw new AiError(kind, 'boom');
+    };
+
+    beforeEach(() => {
+      given = [];
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        given.push(JSON.stringify(JSON.parse(init.body)).match(/notes \d/)![0]);
+        return new Response(`${JSON.stringify({ model: 'm', message: { content: 'fine' }, done: true, done_reason: 'stop' })}\n`, { status: 200 });
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('goes on from where it stopped, also after a reload', async () => {
+      analyze.mockImplementation(steps(fail('network')));
+      const page = await openPage('ollama');
+      await page.startAnalysis(request);
+      expect(page.useSession.getState().work).toMatchObject({ status: 'error', resumes: true });
+      expect(given).toEqual(['notes 1', 'notes 2']);
+
+      const reloaded = await openPage('ollama');
+      await reloaded.startAnalysis(request);
+      expect(given).toEqual(['notes 1', 'notes 2']);
+
+      analyze.mockImplementation(steps(() => {}));
+      reloaded.retryAnalysis();
+      await vi.waitFor(() => expect(reloaded.useSession.getState().current).not.toBeNull());
+      expect(given).toEqual(['notes 1', 'notes 2']);
+      expect(kept).toEqual({});
+
+      // A new analysis of the same meeting is a new one.
+      await reloaded.startAnalysis(request);
+      expect(given).toHaveLength(4);
+    });
+
+    it('asks again for the answer that could not be used', async () => {
+      analyze.mockImplementation(steps(fail('invalidOutput')));
+      const { retryAnalysis, startAnalysis, useSession } = await openPage('ollama');
+      await startAnalysis(request);
+      analyze.mockImplementation(steps(() => {}));
+      retryAnalysis();
+      await vi.waitFor(() => expect(useSession.getState().current).not.toBeNull());
+      expect(given).toEqual(['notes 1', 'notes 2', 'notes 2']);
+    });
+
+    it('leaves nothing behind when all analyses are deleted', async () => {
+      analyze.mockImplementation(steps(fail('network')));
+      const { removeAllAnalyses, retryAnalysis, startAnalysis } = await openPage('ollama');
+      await startAnalysis(request);
+      await removeAllAnalyses();
+      retryAnalysis();
+      await vi.waitFor(() => expect(given).toHaveLength(4));
+    });
+  });
+
   it('runs one analysis at a time, which can always be cancelled', async () => {
     const { cancelAnalysis, navigate, startAnalysis, useSession } = await openPage();
     analyze.mockImplementation(
@@ -122,10 +201,11 @@ describe('work that must not be lost', () => {
     const first = startAnalysis(request);
     navigate({ name: 'home' });
     void startAnalysis(request);
-    expect(analyze).toHaveBeenCalledTimes(1);
     expect(useSession.getState().route).toEqual({ name: 'working' });
+    await vi.waitFor(() => expect(analyze).toHaveBeenCalled());
     cancelAnalysis();
     await first;
+    expect(analyze).toHaveBeenCalledTimes(1);
     expect(useSession.getState().work).toBeNull();
   });
 });

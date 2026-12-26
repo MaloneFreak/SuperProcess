@@ -50,9 +50,12 @@ export interface SeenRequest {
   };
 }
 
-/** Whether a request asks to compare the model with the sources. */
-export function isReview(body: SeenRequest['body']): boolean {
-  return body.system.startsWith('You check a process model');
+const isReview = (body: SeenRequest['body']): boolean => body.system.startsWith('You check a process model');
+const isOrder = (body: SeenRequest['body']): boolean => body.system.startsWith('You check the order of steps');
+
+/** Whether a request only looks at a model that is already there. */
+export function isCheck(body: SeenRequest['body']): boolean {
+  return isReview(body) || isOrder(body);
 }
 
 /**
@@ -85,6 +88,7 @@ export async function mockAnthropic(page: Page, options: { delay?: number; fail?
     await new Promise((resolve) => setTimeout(resolve, options.delay ?? 300));
     let text = MODEL;
     if (isReview(body)) text = REVIEW;
+    if (isOrder(body)) text = '{"approvals":[]}';
     if (body.system.includes('principal consultant')) {
       const prompt = body.messages[0].content.map((part) => part.text).join('\n');
       const angle = prompt.match(/Angle: ([^.\n]+)/)?.[1] ?? 'report';

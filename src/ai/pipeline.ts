@@ -5,6 +5,7 @@
 import type { SourceDocument } from '../core/import';
 import { applyChanges } from '../core/model/changes';
 import { normalizeModel, type Repair } from '../core/model/normalize';
+import { followingSteps, putBehind, type StepPair } from '../core/model/order';
 import { computeStats } from '../core/model/stats';
 import { isActivity, type ProcessModel } from '../core/model/types';
 import { validateModel, type RuleCode, type ValidationResult } from '../core/model/validate';
@@ -18,6 +19,7 @@ import {
   describeLooseEnd,
   extractionSystem,
   notesRequest,
+  orderRequest,
   repairPrompt,
   reportContext,
   reportPrompt,
@@ -26,7 +28,7 @@ import {
   sourcesBlock,
 } from './prompts';
 import { providerInfo } from './registry';
-import { CHANGES_SCHEMA, PART_REVIEW_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
+import { CHANGES_SCHEMA, ORDER_SCHEMA, PART_REVIEW_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
 import { AiError, EMPTY_USAGE, addUsage, isAbort, type AiProvider, type Usage } from './types';
 
 export type AnalyzeStage = 'condense' | 'model' | 'check' | 'review' | 'repair';
@@ -294,35 +296,35 @@ async function review(
   model: ProcessModel,
   { signal, onProgress, onUsage }: { signal?: AbortSignal; onProgress: (progress: AnalyzeProgress) => void; onUsage: (usage: Usage) => void },
 ): Promise<string[]> {
-  // A diagram on its own states no rules beyond the steps it shows.
-  if (!input.userNotes.trim() && input.sources.every((source) => source.kind === 'diagram')) return [];
-
-  let request = reviewRequest(model);
+  /** Tokens left beside the model, for the material and the answer. */
+  const roomBeside = (inParts: boolean, answerTokens: number): number => {
+    const { system, context, prompt } = reviewRequest(model, '', inParts);
+    return materialBudget(provider, system + context + prompt, answerTokens);
+  };
   let parts = [sourcesBlock(input.sources, input.userNotes)];
-  if (estimateTokens(parts[0]) > materialBudget(provider, request.system + request.prompt, REVIEW_TOKENS)) {
-    request = reviewRequest(model, true);
-    const free = materialBudget(provider, request.system + request.prompt, 0);
+  const split = estimateTokens(parts[0]) > roomBeside(false, REVIEW_TOKENS);
+  if (split) {
+    const free = roomBeside(true, 0);
     const room = free - Math.min(REVIEW_TOKENS, Math.floor(free * ANSWER_SHARE));
     if (room < MIN_PART_TOKENS) return [];
     parts = [input.sources, condensed].map((sources) => materialParts(sources, input.userNotes, room)).find((list) => list.length <= MAX_REVIEW_PARTS) ?? [];
-    if (parts.length === 1) request = reviewRequest(model, false, true);
   }
   const inParts = parts.length > 1;
 
   const problems: string[] = [];
-  for (const [i, context] of parts.entries()) {
+  for (const [i, material] of parts.entries()) {
+    const request = reviewRequest(model, material, inParts, split);
     const progress = { stage: 'review', nodes: model.nodes.length, ...(inParts ? { part: i + 1, parts: parts.length } : {}) } as const;
     onProgress({ ...progress, chars: 0 });
     let rules: unknown[] = [];
     try {
       // Small models sometimes stop after the first rule or two, and connections
       // end halfway; a second go usually does the whole job.
-      const expected = inParts ? 1 : estimateTokens(context) / TOKENS_PER_RULE;
+      const expected = inParts ? 1 : estimateTokens(material) / TOKENS_PER_RULE;
       let whole = false;
       for (let round = 0; round < 2 && !(whole && rules.length >= expected); round++) {
         const result = await provider.chat({
           ...request,
-          context,
           schema: inParts ? PART_REVIEW_SCHEMA : REVIEW_SCHEMA,
           schemaName: 'model_review',
           signal,
@@ -337,9 +339,33 @@ async function review(
       if (isAbort(error)) throw error;
       // The model stands without its review.
     }
-    problems.push(...reviewProblems(rules, context, inParts));
+    problems.push(...reviewProblems(rules, material, inParts));
   }
   return problems;
+}
+
+/**
+ * Steps that are done before somebody has allowed them. The AI is only asked
+ * what the steps mean, in a request small enough for any context window, and
+ * asked again about the ones it names: to move a step that was right does more
+ * harm than to leave one that is wrong.
+ */
+async function stepsTooEarly(provider: AiProvider, model: ProcessModel, signal: AbortSignal | undefined, onUsage: (usage: Usage) => void): Promise<StepPair[]> {
+  let pairs = followingSteps(model);
+  for (let round = 0; round < 2 && pairs.length > 0; round++) {
+    const result = await provider.chat({ ...orderRequest(model, pairs), context: '', schema: ORDER_SCHEMA, schemaName: 'step_order', signal });
+    onUsage(result.usage);
+    const { approvals } = (parseJsonLenient(result.text).value ?? {}) as { approvals?: unknown };
+    const listed = (Array.isArray(approvals) ? approvals : [])
+      .map((entry) => (entry ?? {}) as Record<string, unknown>)
+      .map(({ line, tooEarly }) => ({ pair: pairs[Number(line) - 1], tooEarly: tooEarly === true || tooEarly === 'true' }))
+      .filter(({ pair }) => pair !== undefined);
+    // An approval that is itself followed by what it allows is where it belongs.
+    const approving = new Set(listed.map(({ pair }) => pair.next));
+    const wrong = new Set(listed.filter(({ pair, tooEarly }) => tooEarly && !approving.has(pair.step)).map(({ pair }) => pair));
+    pairs = pairs.filter((pair) => wrong.has(pair));
+  }
+  return pairs;
 }
 
 /**
@@ -426,7 +452,9 @@ export async function analyze(
   if (best.truncated) {
     structural.unshift('The previous answer was cut off before it was complete. Make sure every path reaches an end event.');
   }
-  const content = await review(provider, input, fitted.sources, best.model, {
+  // A diagram on its own states no rules beyond the steps it shows, in the order its author wants.
+  const spoken = input.userNotes.trim() !== '' || input.sources.some((source) => source.kind !== 'diagram');
+  const content = !spoken ? [] : await review(provider, input, fitted.sources, best.model, {
     signal,
     onProgress,
     onUsage: (used) => (usage = addUsage(usage, used)),
@@ -498,6 +526,26 @@ export async function analyze(
     // Steps put in one by one do not always join up; what is loose now gets one more go.
     const loose = validation.issues.filter((issue) => REPAIRABLE.has(issue.code)).map(describeIssue);
     if (content.length > 0 && loose.length > 0) await change(loose.slice(0, PROBLEMS_PER_CHANGE * 2), quality(best, validation));
+  }
+
+  // Which step needs which approval is easily got wrong, also with all the sources at hand.
+  if (spoken) {
+    try {
+      const name = (id: string): string => best.model.nodes.find((node) => node.id === id)?.name || id;
+      for (const pair of await stepsTooEarly(provider, best.model, signal, (used) => (usage = addUsage(usage, used)))) {
+        const moved = putBehind(best.model, pair);
+        if (!moved) continue;
+        const { model, repairs } = normalizeModel(moved);
+        const checked = validateModel(model);
+        if (checked.counts.error > validation.counts.error || model.nodes.length < best.model.nodes.length) continue;
+        const note: Repair = { code: 'approvalFirst', params: { step: name(pair.step), next: name(pair.next) } };
+        best = { ...best, model, repairs: [...best.repairs, note, ...repairs] };
+        validation = checked;
+      }
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      // The order stays as the model has it.
+    }
   }
 
   return {

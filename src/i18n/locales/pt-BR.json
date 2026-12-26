@@ -159,7 +159,8 @@
     "found_one": "{{count}} etapa encontrada até agora",
     "found_other": "{{count}} etapas encontradas até agora",
     "hint": "Modelos na nuvem costumam levar menos de um minuto. Modelos locais podem levar vários minutos.",
-    "errorTitle": "A análise não foi concluída"
+    "errorTitle": "A análise não foi concluída",
+    "resumes": "O que já foi feito está guardado neste computador: ao tentar de novo, a análise continua de onde parou."
   },
   "error": {
     "auth": "O provedor de IA recusou a chave de API. Confira a chave nas Configurações.",
@@ -308,6 +309,7 @@
     "emptyLaneRemoved": "Removida a raia vazia “{{name}}”.",
     "messageFlowDropped": "Removido um fluxo de mensagem inválido ({{from}} → {{to}}).",
     "messageFlowReversed": "Invertido o sentido de uma mensagem: agora vai de “{{from}}” para “{{to}}”.",
+    "approvalFirst": "“{{next}}” agora vem antes de “{{step}}”, que depende dessa aprovação.",
     "externalRemoved": "Removido o participante externo “{{name}}”, que não trocava mensagens."
   },
   "reports": {

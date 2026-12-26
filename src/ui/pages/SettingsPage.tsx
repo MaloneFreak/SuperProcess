@@ -7,8 +7,7 @@ import { defaultConfig, isConfigured } from '../../ai/registry';
 import type { ProviderConfig } from '../../ai/types';
 import type { DiagramFormat, ReportFormat } from '../../core/export';
 import { DIAGRAM_STYLES, type DiagramStyle } from '../../core/render/theme';
-import { clearHistory } from '../../state/history';
-import { navigate, refreshHistory, toast, useSession } from '../../state/session';
+import { navigate, removeAllAnalyses, toast, useSession } from '../../state/session';
 import { DIAGRAM_FORMATS, REPORT_FORMATS, useSettings } from '../../state/settings';
 import { AiConfig } from '../components/AiConfig';
 import { Button, Card, Field, Notice, Select } from '../components/ui';
@@ -133,9 +132,7 @@ export function SettingsPage(): ReactNode {
             variant="danger"
             onClick={async () => {
               if (!confirm(t('settings.clearConfirm'))) return;
-              await clearHistory();
-              useSession.setState({ current: null, unsaved: {} });
-              await refreshHistory();
+              await removeAllAnalyses();
               toast(t('ai.saved'));
             }}
           >
@@ -145,8 +142,8 @@ export function SettingsPage(): ReactNode {
             variant="danger"
             onClick={async () => {
               if (!confirm(t('settings.resetConfirm'))) return;
-              await clearHistory();
-              useSession.setState({ current: null, unsaved: {}, history: [], reportJobs: [] });
+              await removeAllAnalyses();
+              useSession.setState({ history: [], reportJobs: [] });
               settings.reset();
               navigate({ name: 'setup' });
             }}

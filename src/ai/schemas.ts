@@ -126,6 +126,18 @@ export const PART_REVIEW_SCHEMA = reviewSchema({
   ),
 });
 
+export const ORDER_SCHEMA: JsonSchema = object({
+  approvals: array(
+    object({
+      line: { type: 'integer', description: 'Number of the line.' },
+      allows: string('What the second step gives permission for, in a few words, e.g. "paying the invoice".'),
+      firstStep: string('What the first step does, in a few words.'),
+      tooEarly: boolean('Whether the first step already does what the second one gives permission for. False when it prepares, checks, requests or documents it.'),
+    }),
+    'Every line whose second step is an approval, authorisation or permission. Empty when there are none.',
+  ),
+});
+
 export const REPORT_SCHEMA: JsonSchema = object({
   title: string(),
   executiveSummary: string('The conclusions a decision maker needs, in three to six sentences.'),

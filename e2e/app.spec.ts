@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { download, isReview, mockAnthropic, setUpWithClaude, setUpWithoutAi, simplePdf, usePlainDownloads } from './helpers';
+import { download, isCheck, mockAnthropic, setUpWithClaude, setUpWithoutAi, simplePdf, usePlainDownloads } from './helpers';
 
 test.beforeEach(async ({ context, page }) => {
   await usePlainDownloads(context);
@@ -74,7 +74,7 @@ test('maps a process with the AI and saves the diagram in every format', async (
   await expect(page.locator('[data-testid=diagram] svg .sp-node')).toHaveCount(24);
 
   // The request is what the Claude API expects, with the user's context included.
-  expect(requests).toHaveLength(2);
+  expect(requests).toHaveLength(3);
   const { body, authorization, beta } = requests[0];
   expect(authorization).toBe('Bearer sk-ant-test-key');
   expect(beta).toContain('server-side-fallback-2026-07-01');
@@ -86,7 +86,7 @@ test('maps a process with the AI and saves the diagram in every format', async (
   expect(sources.text).toContain('<user_notes>\nWe are subject to SOX.\n</user_notes>');
   expect(instruction.text).toContain('Map the process');
   // The second one has the finished model compared with the same sources.
-  expect(isReview(requests[1].body)).toBe(true);
+  expect(requests.slice(1).every((request) => isCheck(request.body))).toBe(true);
   expect(requests[1].body.messages[0].content[0].text).toBe(sources.text);
 
   // The main button saves in the format chosen on the start screen.
