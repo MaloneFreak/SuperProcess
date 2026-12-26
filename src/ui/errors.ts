@@ -10,6 +10,7 @@ export function failureText(t: TFunction, failure: Failure, model: string, local
     'rateLimit',
     'network',
     'modelNotFound',
+    'noModelList',
     'refusal',
     'looping',
     'truncated',

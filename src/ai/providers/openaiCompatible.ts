@@ -14,8 +14,13 @@ type FormatMode = (typeof FORMATS)[number];
 interface Chunk {
   model?: string;
   choices?: {
-    /** Servers name the model's reasoning in one of two ways. */
-    delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null };
+    /** Servers name the model's reasoning in one of two ways; Google marks the pieces of `content` that belong to it. */
+    delta?: {
+      content?: string | null;
+      reasoning_content?: string | null;
+      reasoning?: string | null;
+      extra_content?: { google?: { thought?: boolean } };
+    };
     finish_reason?: string | null;
   }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null;
@@ -126,12 +131,15 @@ export class OpenAiCompatibleProvider implements AiProvider {
       }
       if (chunk.model) model = chunk.model;
       const choice = chunk.choices?.[0];
-      if (choice?.delta?.content) {
-        text += choice.delta.content;
-        req.onText?.(text);
+      const delta = choice?.delta;
+      const thinking = delta?.extra_content?.google?.thought === true;
+      if (delta?.content && !thinking) {
+        // The tag that ends Google's reasoning comes with the first piece of the answer.
+        text = (text + delta.content).replace(/^\s*<\/thought>/, '');
+        if (text) req.onText?.(text);
         if (stuck(text)) throw new AiError('looping', LOOPING);
       }
-      const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
+      const thought = thinking ? delta?.content : (delta?.reasoning_content ?? delta?.reasoning);
       if (typeof thought === 'string') {
         reasoning += thought;
         if (stuckReasoning(reasoning)) throw new AiError('looping', LOOPING);
@@ -153,7 +161,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
-    const response = await request(joinUrl(this.config.baseUrl, 'models'), { headers: this.headers(), signal });
+    const response = await request(joinUrl(this.config.baseUrl, 'models'), { headers: this.headers(), signal }).catch((error: unknown) => {
+      // No model was asked for, so none can be missing. Google also answers this way when it does not accept the key.
+      throw error instanceof AiError && error.status === 404 ? new AiError('noModelList', error.message, 404) : error;
+    });
     type Entry = { id?: string; name?: string };
     const data = (await response.json()) as { data?: Entry[] } | Entry[];
     const items = Array.isArray(data) ? data : (data.data ?? []);
@@ -164,7 +175,15 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async test(signal?: AbortSignal): Promise<void> {
-    const models = await this.listModels(signal);
+    let models: ModelInfo[];
+    try {
+      models = await this.listModels(signal);
+    } catch (error) {
+      if (!(error instanceof AiError) || error.kind !== 'noModelList') throw error;
+      // A short question tells what the list would have: whether the address, the key and the model work.
+      await this.chat({ system: 'Answer in one word.', context: '', prompt: 'Say OK.', signal });
+      return;
+    }
     if (models.length > 0 && !models.some((model) => model.id === this.config.model)) {
       throw new AiError('modelNotFound', `Model "${this.config.model}" is not available on this endpoint.`);
     }

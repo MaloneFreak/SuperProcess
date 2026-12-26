@@ -367,6 +367,21 @@ describe('OpenAI-compatible provider', () => {
     await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'refusal' });
   });
 
+  it("keeps Google's reasoning out of the answer", async () => {
+    // As gemma-4-26b-a4b-it sends it: marked piece by piece, with the closing tag in front of the answer.
+    const piece = (content: string, thought?: boolean): string =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content, ...(thought && { extra_content: { google: { thought } } }) } }] })}\n\n`;
+    mockFetch(() => sse([piece('<thought>\nThe answer could be {"ok":0}', true), piece(' or not.', true), piece('</thought>{"o'), piece('k":1}'), ...chunks([])]));
+    const seen: string[] = [];
+    const result = await provider().chat(request({ onText: (text) => seen.push(text) }));
+    expect(result.text).toBe('{"ok":1}');
+    expect(seen).toEqual(['{"o', '{"ok":1}']);
+    // Going round in circles while thinking is noticed as well.
+    const calls = mockFetch((_call, n) => (n === 1 ? sse([piece('the same words '.repeat(60), true)]) : sse(chunks(['{"ok":1}']))));
+    await provider().chat(request());
+    expect(calls).toHaveLength(2);
+  });
+
   it("reads Google's way of refusing a key", async () => {
     mockFetch(() => json([{ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }], 400));
     await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'auth', message: 'API key not valid. Please pass a valid API key.' });
@@ -408,6 +423,16 @@ describe('OpenAI-compatible provider', () => {
       }
     });
 
+    it('does not use up its tries at once when the wait is named as nothing', async () => {
+      const calls = mockFetch((_call, n) => (n < 4 ? busy(429, {}, [{ error: { message: 'quota', details: [{ retryDelay: '0s' }] } }]) : sse(chunks(['{}']))));
+      const pending = provider().chat(request());
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(calls).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(9_001);
+      expect(calls).toHaveLength(4);
+      await pending;
+    });
+
     it('gives up after a few tries, and at once when waiting cannot help', async () => {
       let calls = mockFetch(() => busy(503));
       await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'overloaded', status: 503 });
@@ -443,6 +468,19 @@ describe('OpenAI-compatible provider', () => {
     expect((await provider().listModels()).map((m) => m.id)).toEqual(['m-1', 'm-2']);
     await provider().test();
     mockFetch(() => json({ data: [{ id: 'other' }] }));
+    await expect(provider().test()).rejects.toMatchObject({ kind: 'modelNotFound' });
+  });
+
+  it('asks the model itself when the endpoint does not list its models', async () => {
+    const without = (chat: () => Response) => mockFetch((call) => (call.url.endsWith('/models') ? json({ error: { message: 'Requested entity was not found.' } }, 404) : chat()));
+    const calls = without(() => sse(chunks(['OK'])));
+    await expect(provider().listModels()).rejects.toMatchObject({ kind: 'noModelList' });
+    await provider().test();
+    expect(calls.map((call) => call.url.split('/').at(-1))).toEqual(['models', 'models', 'completions']);
+    // Google's answer to a key it does not accept.
+    without(() => json([{ error: { code: 400, message: 'Missing or invalid Authorization header.', status: 'INVALID_ARGUMENT' } }], 400));
+    await expect(provider().test()).rejects.toMatchObject({ kind: 'auth' });
+    without(() => json({ error: { message: 'no such model' } }, 404));
     await expect(provider().test()).rejects.toMatchObject({ kind: 'modelNotFound' });
   });
 });

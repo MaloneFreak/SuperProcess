@@ -174,6 +174,18 @@ test('writes several reports at once, shows them and saves them', async ({ page 
   await expect(page.getByTestId('history')).toContainText('3 reports');
 });
 
+test('says so when the AI takes long to answer', async ({ page }) => {
+  await mockAnthropic(page, { delay: 2_000 });
+  await page.clock.install();
+  await setUpWithClaude(page);
+  await page.getByTestId('use-sample').click();
+  await page.getByTestId('analyze').click();
+  await expect(page.getByTestId('work-hint')).toContainText('less than a minute');
+  await page.clock.fastForward(50_000);
+  await expect(page.getByTestId('work-hint')).toContainText('longer than usual');
+  await expect(page.getByTestId('analysis-title')).toBeVisible({ timeout: 20_000 });
+});
+
 test('explains files it cannot read and failed AI requests', async ({ page }) => {
   await mockAnthropic(page, { fail: 1 });
   await setUpWithClaude(page);

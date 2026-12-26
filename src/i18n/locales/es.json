@@ -159,6 +159,7 @@
     "found_one": "{{count}} paso encontrado hasta ahora",
     "found_other": "{{count}} pasos encontrados hasta ahora",
     "hint": "Los modelos en la nube suelen tardar menos de un minuto. Los modelos locales pueden tardar varios minutos.",
+    "quiet": "La IA está tardando más de lo normal en responder. El proveedor puede estar saturado o limitando tus solicitudes. Puedes esperar, o cancelar y elegir otro modelo en Ajustes.",
     "errorTitle": "El análisis no terminó",
     "resumes": "Lo que ya se hizo está guardado en este equipo: al intentarlo de nuevo, el análisis continúa donde se detuvo."
   },
@@ -168,6 +169,7 @@
     "network": "No se pudo contactar con la IA. Comprueba tu conexión a internet.",
     "networkLocal": "No se pudo contactar con el servidor local de IA. Comprueba que está en ejecución y acepta solicitudes de esta aplicación.",
     "modelNotFound": "El modelo “{{model}}” no está disponible. Elige otro en Ajustes.",
+    "noModelList": "El proveedor no envió su lista de modelos. Revisa la clave de API y la dirección, o escribe el nombre de un modelo y prueba la conexión.",
     "refusal": "La IA se negó a procesar este material.",
     "looping": "La IA se quedó repitiendo lo mismo y se detuvo. Inténtalo de nuevo o elige otro modelo en Ajustes.",
     "truncated": "La respuesta se cortó antes de terminar. Inténtalo de nuevo con menos material o con un modelo con mayor límite de salida.",

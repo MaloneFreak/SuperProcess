@@ -159,6 +159,7 @@
     "found_one": "{{count}} step found so far",
     "found_other": "{{count}} steps found so far",
     "hint": "Cloud models usually need less than a minute. Local models can take several minutes.",
+    "quiet": "The AI is taking longer than usual to answer. The provider may be overloaded or limiting your requests. You can wait, or cancel and choose another model in Settings.",
     "errorTitle": "The analysis did not finish",
     "resumes": "What was done so far is kept on this computer: when you try again, the analysis goes on from where it stopped."
   },
@@ -168,6 +169,7 @@
     "network": "The AI could not be reached. Check your internet connection.",
     "networkLocal": "The local AI server could not be reached. Make sure it is running and accepts requests from this app.",
     "modelNotFound": "The model “{{model}}” is not available. Choose another one in Settings.",
+    "noModelList": "The provider did not send its list of models. Check the API key and the address, or type the name of a model and test the connection.",
     "refusal": "The AI declined to process this material.",
     "looping": "The AI kept repeating itself and was stopped. Try again or choose another model in Settings.",
     "truncated": "The answer was cut off before it was complete. Try again with less material or a model with a larger output limit.",

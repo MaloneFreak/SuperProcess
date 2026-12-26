@@ -12,6 +12,8 @@ type Stage = Work['stage'];
 const ORDER: Stage[] = ['read', 'condense', 'model', 'check', 'review', 'repair', 'layout'];
 /** Stages that only appear when they actually happen. */
 const OPTIONAL: Stage[] = ['condense', 'review', 'repair'];
+/** A cloud provider that sends nothing for this long is overloaded or makes the app wait for its limit per minute. */
+const QUIET_MS = 45_000;
 
 function FlowAnimation(): ReactNode {
   return (
@@ -41,6 +43,7 @@ export function WorkingPage(): ReactNode {
   const model = useSettings((state) => state.ai.model);
   const [seconds, setSeconds] = useState(0);
   const seen = useRef(new Set<Stage>());
+  const lastNews = useRef({ progress: work?.progress, at: Date.now() });
 
   useEffect(() => {
     if (!work || work.status !== 'running') return;
@@ -52,6 +55,8 @@ export function WorkingPage(): ReactNode {
 
   if (!work) return null;
   seen.current.add(work.stage);
+  if (lastNews.current.progress !== work.progress) lastNews.current = { progress: work.progress, at: Date.now() };
+  const quiet = !aiIsLocal() && Date.now() - Math.max(lastNews.current.at, work.startedAt) > QUIET_MS;
 
   if (work.status === 'error' && work.error) {
     return (
@@ -129,7 +134,9 @@ export function WorkingPage(): ReactNode {
           })}
         </ol>
 
-        <p className="mx-auto mt-6 max-w-sm text-center text-xs leading-relaxed text-faint">{t('working.hint')}</p>
+        <p className={cx('mx-auto mt-6 max-w-sm text-center text-xs leading-relaxed', quiet ? 'text-fg' : 'text-faint')} data-testid="work-hint">
+          {t(quiet ? 'working.quiet' : 'working.hint')}
+        </p>
         <div className="mt-5 flex justify-center">
           <Button variant="ghost" onClick={cancelAnalysis} data-testid="cancel-analysis">
             {t('common.cancel')}

@@ -19,7 +19,8 @@ function retryDelay(status: number, headers: Headers, body: string, attempt: num
   if (header && Number.isNaN(asked)) asked = Date.parse(header) - Date.now();
   // Gemini names the wait in the body: "retryDelay": "34s".
   if (Number.isNaN(asked)) asked = Number(/"retryDelay"\s*:\s*"([\d.]+)s"/.exec(body)?.[1] ?? NaN) * 1_000;
-  if (!Number.isNaN(asked)) return asked <= MAX_RETRY_WAIT_MS ? Math.max(0, asked) : null;
+  // Rounded down, a wait can be named too short or even as "0s", and the tries would be used up at once.
+  if (!Number.isNaN(asked)) return asked <= MAX_RETRY_WAIT_MS ? Math.max(RETRY_DELAYS_MS[attempt], asked) : null;
   // Reports run in parallel; the jitter keeps them from all coming back at once.
   return RETRY_DELAYS_MS[attempt] * (1 + Math.random() * 0.25);
 }
