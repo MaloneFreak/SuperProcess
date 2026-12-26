@@ -204,6 +204,22 @@ describe('ingest', () => {
     expect((await ingest('a.txt', bytes)).text).toBe('Olá');
   });
 
+  it('decodes Windows-1252 text, as older Windows programs save it', async () => {
+    // "João disse: “aprovação do CAFÉ” – €5" with one byte per character.
+    const bytes = new Uint8Array([
+      0x4a, 0x6f, 0xe3, 0x6f, 0x20, 0x64, 0x69, 0x73, 0x73, 0x65, 0x3a, 0x20, 0x93, 0x61, 0x70, 0x72, 0x6f, 0x76, 0x61, 0xe7, 0xe3, 0x6f,
+      0x20, 0x64, 0x6f, 0x20, 0x43, 0x41, 0x46, 0xc9, 0x94, 0x20, 0x96, 0x20, 0x80, 0x35,
+    ]);
+    expect((await ingest('ata.txt', bytes)).text).toBe('João disse: “aprovação do CAFÉ” – €5');
+  });
+
+  it('keeps reading UTF-8 text that has a damaged character', async () => {
+    const bytes = new Uint8Array([...strToU8('João pediu a aprovação'), 0xc3]);
+    expect((await ingest('ata.txt', bytes)).text).toBe('João pediu a aprovação\uFFFD');
+    // Valid UTF-8 whose accents were already lost before it got here.
+    expect((await ingest('ata.txt', strToU8('Jo\uFFFDo'))).text).toBe('Jo\uFFFDo');
+  });
+
   it('explains unsupported files', async () => {
     await expect(ingest('old.vsd', new Uint8Array([1, 2, 3]))).rejects.toMatchObject({ reason: 'legacyVisio' });
     await expect(ingest('call.mp3', new Uint8Array([1, 2, 3]))).rejects.toMatchObject({ reason: 'audio' });
