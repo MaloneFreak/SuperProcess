@@ -15,8 +15,8 @@ let running: ElectronApplication | null = null;
 let problems: string[];
 
 /** Opens the app on this test's own profile, so the user's data is never touched. */
-async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
-  const args = [`--user-data-dir=${profile}`, '--lang=en-US'];
+async function launch(...extra: string[]): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [`--user-data-dir=${profile}`, '--lang=en-US', ...extra];
   const app = await electron.launch(PACKAGED ? { executablePath: PACKAGED, args } : { args: [ROOT, ...args] });
   running = app;
   const page = await app.firstWindow();
@@ -146,4 +146,24 @@ test('opens links in the system browser, not in the app', async () => {
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://platform.claude.com/settings/keys']);
   expect(app.windows()).toHaveLength(1);
   expect(page.url()).toMatch(/^app:\/\/superprocess\//);
+});
+
+test('contacts no server on the internet by itself', async () => {
+  const log = join(profile, 'network.json');
+  const ollama = await startFakeOllama(MODEL);
+  try {
+    const { page } = await launch(`--log-net-log=${log}`);
+    await expect(page.getByTestId('setup-next')).toBeVisible();
+    // A request that is sure to be made shows that the log works.
+    await page.evaluate((url) => fetch(url).then((response) => response.text()), `${ollama.url}/api/version`);
+    // Chromium's own requests, such as its dictionary download, start with the app.
+    await page.waitForTimeout(3000);
+    await quit();
+  } finally {
+    await ollama.close();
+  }
+
+  const urls = [...readFileSync(log, 'utf8').matchAll(/"url":"((?:https?|wss?):[^"]+)"/g)].map(([, url]) => url);
+  expect(urls).toContain(`${ollama.url}/api/version`);
+  expect(urls.filter((url) => !['localhost', '127.0.0.1'].includes(new URL(url).hostname))).toEqual([]);
 });
