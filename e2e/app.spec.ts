@@ -175,12 +175,14 @@ test('writes several reports at once, shows them and saves them', async ({ page 
 });
 
 test('says so when the AI takes long to answer', async ({ page }) => {
-  await mockAnthropic(page, { delay: 2_000 });
+  const seen = await mockAnthropic(page, { delay: 2_000 });
   await page.clock.install();
   await setUpWithClaude(page);
   await page.getByTestId('use-sample').click();
   await page.getByTestId('analyze').click();
   await expect(page.getByTestId('work-hint')).toContainText('less than a minute');
+  // The wait is counted from the last step, so the AI must have been asked by now.
+  await expect.poll(() => seen.length).toBe(1);
   await page.clock.fastForward(50_000);
   await expect(page.getByTestId('work-hint')).toContainText('longer than usual');
   await expect(page.getByTestId('analysis-title')).toBeVisible({ timeout: 20_000 });
