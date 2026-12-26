@@ -14,8 +14,13 @@ type FormatMode = (typeof FORMATS)[number];
 interface Chunk {
   model?: string;
   choices?: {
-    /** Servers name the model's reasoning in one of two ways. */
-    delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null };
+    /** Servers name the model's reasoning in one of two ways; Google marks the pieces of `content` that belong to it. */
+    delta?: {
+      content?: string | null;
+      reasoning_content?: string | null;
+      reasoning?: string | null;
+      extra_content?: { google?: { thought?: boolean } };
+    };
     finish_reason?: string | null;
   }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null;
@@ -126,12 +131,15 @@ export class OpenAiCompatibleProvider implements AiProvider {
       }
       if (chunk.model) model = chunk.model;
       const choice = chunk.choices?.[0];
-      if (choice?.delta?.content) {
-        text += choice.delta.content;
-        req.onText?.(text);
+      const delta = choice?.delta;
+      const thinking = delta?.extra_content?.google?.thought === true;
+      if (delta?.content && !thinking) {
+        // The tag that ends Google's reasoning comes with the first piece of the answer.
+        text = (text + delta.content).replace(/^\s*<\/thought>/, '');
+        if (text) req.onText?.(text);
         if (stuck(text)) throw new AiError('looping', LOOPING);
       }
-      const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
+      const thought = thinking ? delta?.content : (delta?.reasoning_content ?? delta?.reasoning);
       if (typeof thought === 'string') {
         reasoning += thought;
         if (stuckReasoning(reasoning)) throw new AiError('looping', LOOPING);

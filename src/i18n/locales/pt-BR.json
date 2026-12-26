@@ -159,6 +159,7 @@
     "found_one": "{{count}} etapa encontrada até agora",
     "found_other": "{{count}} etapas encontradas até agora",
     "hint": "Modelos na nuvem costumam levar menos de um minuto. Modelos locais podem levar vários minutos.",
+    "quiet": "A IA está demorando mais que o normal para responder. O provedor pode estar sobrecarregado ou limitando as suas requisições. Você pode esperar, ou cancelar e escolher outro modelo nas Configurações.",
     "errorTitle": "A análise não foi concluída",
     "resumes": "O que já foi feito está guardado neste computador: ao tentar de novo, a análise continua de onde parou."
   },

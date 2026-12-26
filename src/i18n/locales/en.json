@@ -159,6 +159,7 @@
     "found_one": "{{count}} step found so far",
     "found_other": "{{count}} steps found so far",
     "hint": "Cloud models usually need less than a minute. Local models can take several minutes.",
+    "quiet": "The AI is taking longer than usual to answer. The provider may be overloaded or limiting your requests. You can wait, or cancel and choose another model in Settings.",
     "errorTitle": "The analysis did not finish",
     "resumes": "What was done so far is kept on this computer: when you try again, the analysis goes on from where it stopped."
   },
