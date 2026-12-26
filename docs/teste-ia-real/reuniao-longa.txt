@@ -1,0 +1,168 @@
+[00:00] Helena (Analista de processos): Bom dia, gente. Obrigada por virem. A ideia hoje é entender como funciona a devolução de mercadoria dos clientes, do começo ao fim, do jeito que acontece de verdade, não do jeito que está no manual.
+[00:21] Otávio (Atendimento): Bom dia. Só avisando que eu tenho que sair às onze para uma consulta, então se puder começar por mim eu agradeço.
+[00:30] Helena (Analista de processos): Claro, a gente começa por você. Alguém mais com horário apertado?
+[00:36] Sílvia (Recebimento): Eu não, mas se o caminhão da transportadora chegar vão me chamar no rádio.
+[00:44] Helena (Analista de processos): Combinado. Otávio, como uma devolução começa?
+[00:49] Otávio (Atendimento): O cliente entra em contato. A maior parte por WhatsApp, eu diria uns setenta por cento, e o resto por e-mail ou telefone. Ele diz que quer devolver e o motivo. Pode ser produto errado, avaria no transporte, defeito ou simplesmente desistência.
+[01:14] Otávio (Atendimento): Aí eu abro um chamado no sistema de atendimento, que é o Zeta, com o número do pedido, o motivo e as fotos. Se o cliente não manda foto eu peço, porque sem foto o pessoal da qualidade reclama depois.
+[01:37] Helena (Analista de processos): Quantas devoluções chegam por mês?
+[01:41] Otávio (Atendimento): Em torno de duzentas e quarenta. Em janeiro passa de quatrocentas por causa do Natal.
+[01:52] Renato (Qualidade): Janeiro é um inferno. Ano passado a gente terminou janeiro em março.
+[01:58] Helena (Analista de processos): Imagino. Depois de abrir o chamado, o que você faz?
+[02:05] Otávio (Atendimento): Eu verifico o prazo. A nossa política é trinta dias a partir da entrega. Eu olho a data de entrega no ERP e comparo com a data do contato.
+[02:19] Helena (Analista de processos): E se passou dos trinta dias?
+[02:23] Otávio (Atendimento): Eu recuso, explico para o cliente por escrito e encerro o chamado. Só que tem exceção: se for defeito de fabricação, vale a garantia de doze meses, então eu sigo mesmo fora dos trinta dias.
+[02:43] Helena (Analista de processos): Então a recusa é só quando está fora do prazo e não é defeito.
+[02:48] Otávio (Atendimento): Isso. E olha, essa consulta da data de entrega é chata, porque o Zeta não conversa com o ERP. Eu fico com duas telas abertas, copiando número de pedido. São uns quatro minutos em cada chamado só nisso.
+[03:09] Helena (Analista de processos): Anotado. Se está dentro do prazo?
+[03:13] Otávio (Atendimento): Eu gero o código de autorização de devolução, a gente chama de ADM, e mando para o cliente com a etiqueta de postagem. A etiqueta eu gero no portal da transportadora.
+[03:29] Helena (Analista de processos): Quem paga esse frete?
+[03:32] Otávio (Atendimento): Se o erro for nosso, a gente paga. Se for desistência, o cliente paga e a etiqueta não vai, ele posta por conta própria com o código.
+[03:46] Marcos (Financeiro): Teoricamente. Na prática eu vejo muita etiqueta paga por nós em caso de desistência.
+[03:54] Otávio (Atendimento): É, porque o motivo que o cliente informa nem sempre é o motivo real. Ele fala que veio com defeito para não pagar o frete.
+[04:04] Helena (Analista de processos): Isso aparece em algum lugar? Vocês medem?
+[04:08] Marcos (Financeiro): Não medem. Eu fiz uma conta uma vez e deu mais ou menos três mil e duzentos reais por mês de frete que não era para ser nosso.
+[04:21] Helena (Analista de processos): Ótimo dado, obrigada. Alguém pode fechar aquela porta? Está entrando muito barulho da empilhadeira.
+[04:31] Sílvia (Recebimento): Já fechei. Isso aí é o turno trocando, daqui a pouco para.
+[04:38] Helena (Analista de processos): Obrigada. Otávio, depois de mandar o código, acabou a sua parte?
+[04:44] Otávio (Atendimento): Quase. Eu fico de olho se o cliente postou. Se em quinze dias não chegou nada, eu mando um lembrete. Se em mais dez dias não chegar, eu encerro o chamado por abandono.
+[05:00] Helena (Analista de processos): Esse controle é no Zeta?
+[05:03] Otávio (Atendimento): Não, é numa planilha minha. O Zeta não tem alerta de prazo. Quando eu tirei férias em agosto ninguém olhou a planilha e ficaram uns trinta chamados parados.
+[05:17] Helena (Analista de processos): Entendi. E o cliente grande segue o mesmo caminho?
+[05:22] Otávio (Atendimento): Cliente com contrato, sim, só que quem fala com ele é o vendedor. O vendedor me passa por e-mail e eu abro o chamado do mesmo jeito. O problema é que o vendedor às vezes já prometeu o reembolso antes de qualquer análise.
+[05:41] Renato (Qualidade): Às vezes, não. Quase sempre.
+[05:45] Otávio (Atendimento): Quase sempre, tá bom.
+[05:49] Helena (Analista de processos): Perfeito. Passando para o recebimento. Sílvia, o que acontece quando o pacote chega?
+[05:56] Sílvia (Recebimento): O caminhão encosta na doca três, que é a de devolução. Eu descarrego, procuro o código ADM na etiqueta e confiro na lista de devoluções esperadas.
+[06:11] Helena (Analista de processos): De onde vem essa lista?
+[06:14] Sílvia (Recebimento): O Otávio me manda por e-mail todo dia de manhã. Eu imprimo. Às vezes chega coisa que foi autorizada depois do e-mail, aí não está na lista e eu tenho que ligar para ele.
+[06:29] Helena (Analista de processos): E quando chega um pacote sem código nenhum?
+[06:33] Sílvia (Recebimento): Vai para a área que a gente chama de limbo. É uma prateleira no fundo. Fica lá até alguém descobrir de quem é. Hoje deve ter uns quarenta volumes.
+[06:47] Marcos (Financeiro): Quarenta?
+[06:49] Sílvia (Recebimento): Quarenta, por aí. Tem coisa de abril.
+[06:54] Helena (Analista de processos): Quem é responsável por resolver o limbo?
+[06:58] Sílvia (Recebimento): Pois é. Ninguém. Eu passo para o Otávio quando sobra tempo, ele tenta achar pelo nome do remetente.
+[07:08] Otávio (Atendimento): Eu acho uns metade. O resto fica.
+[07:12] Helena (Analista de processos): Certo. E quando o código está na lista?
+[07:16] Sílvia (Recebimento): Eu confiro a quantidade de volumes, abro, tiro foto da embalagem e registro a entrada no WMS, que é o sistema do depósito. Aí coloco na bancada da qualidade com o código escrito num papel.
+[07:33] Helena (Analista de processos): Quanto tempo isso leva?
+[07:36] Sílvia (Recebimento): Uns oito minutos por volume. O registro no WMS é rápido, o que demora é achar o código, porque o cliente cola a etiqueta em qualquer lugar.
+[07:49] Helena (Analista de processos): E se a quantidade não bate com o que foi autorizado?
+[07:54] Sílvia (Recebimento): Eu anoto a divergência no WMS e aviso o atendimento, e o Otávio confirma com o cliente. Mas o volume segue para a qualidade do mesmo jeito, não fica parado por isso.
+[08:09] Otávio (Atendimento): Aliás, sobre isso, semana passada chegou uma caixa com um tijolo dentro. O cliente jurou que tinha mandado a furadeira.
+[08:18] Renato (Qualidade): Eu guardei o tijolo. Está na minha mesa de enfeite.
+[08:23] Helena (Analista de processos): Quero uma foto disso depois. Renato, já que você falou, como é a inspeção?
+[08:31] Renato (Qualidade): Eu pego da bancada por ordem de chegada. Abro o chamado no Zeta para ver o motivo e as fotos que o cliente mandou, e comparo com o produto. Verifico número de série, acessórios, sinal de uso, e testo se for elétrico.
+[08:52] Helena (Analista de processos): Quanto tempo demora uma inspeção?
+[08:56] Renato (Qualidade): Vinte minutos em média. Se for elétrico com teste de carga, quarenta. Mas o tempo de inspeção não é o problema, o problema é a fila. Hoje o produto espera uns seis dias na bancada até eu pegar.
+[09:13] Helena (Analista de processos): Seis dias úteis?
+[09:15] Renato (Qualidade): Corridos. Em janeiro foram dezenove.
+[09:20] Helena (Analista de processos): Você está sozinho nisso?
+[09:23] Renato (Qualidade): Eu e o Fábio, só que o Fábio fica metade do tempo na inspeção de entrada de fornecedor. E a prioridade é sempre a entrada de fornecedor, porque trava a produção de kits.
+[09:39] Helena (Analista de processos): E o que sai da inspeção? Quais são os resultados possíveis?
+[09:45] Renato (Qualidade): São três. Primeiro, produto em perfeito estado: volta para o estoque. Segundo, produto com defeito ou avaria que tem conserto: vai para a assistência técnica. Terceiro, sem conserto: vai para descarte.
+[10:03] Helena (Analista de processos): E mau uso?
+[10:06] Renato (Qualidade): Ah, sim, tem esse. Se eu vejo que foi mau uso do cliente, eu faço um laudo e a devolução é recusada. O produto volta para o cliente com o laudo.
+[10:19] Helena (Analista de processos): Então são quatro.
+[10:21] Renato (Qualidade): Quatro, então. Mau uso é pouco, uns cinco por cento.
+[10:27] Helena (Analista de processos): Onde fica registrado o resultado?
+[10:31] Renato (Qualidade): Eu preencho um formulário em papel. O Fábio passa para uma planilha na sexta-feira. O Marcos usa a planilha para liberar os reembolsos.
+[10:43] Marcos (Financeiro): E eu fico esperando sexta-feira. Se a inspeção foi na segunda, eu só fico sabendo na sexta.
+[10:51] Helena (Analista de processos): Isso é bem importante. Por que o resultado não vai direto para o Zeta?
+[10:58] Renato (Qualidade): Porque a qualidade só tem licença de leitura no Zeta. Pediram mais licenças no orçamento do ano passado e cortaram.
+[11:08] Helena (Analista de processos): Quanto custa a licença, alguém sabe?
+[11:12] Otávio (Atendimento): Acho que cento e dez reais por mês por pessoa, mas não me cobra isso.
+[11:19] Helena (Analista de processos): Tudo bem, a gente confirma. Vamos fazer uma pausa de cinco minutos? Tem café ali.
+[11:26] Sílvia (Recebimento): Tem bolo também, é aniversário da Bia do fiscal.
+[16:40] Helena (Analista de processos): Voltando. Todo mundo aqui? O Otávio ainda está? Ótimo. Renato, quando o produto volta para o estoque, quem faz isso?
+[16:52] Sílvia (Recebimento): Sou eu. Ele coloca uma fita verde, eu reembalo e dou entrada no estoque pelo WMS.
+[17:01] Helena (Analista de processos): Fita verde?
+[17:03] Renato (Qualidade): Verde volta para o estoque, amarela vai para a assistência, vermelha é descarte. Azul é devolver ao cliente.
+[17:12] Sílvia (Recebimento): E quando acaba a fita verde ele usa um pedaço de papel escrito verde.
+[17:18] Renato (Qualidade): Aconteceu uma vez.
+[17:20] Sílvia (Recebimento): Aconteceu três vezes.
+[17:24] Helena (Analista de processos): E a embalagem, se estiver danificada?
+[17:28] Sílvia (Recebimento): Eu troco. Se não tenho embalagem daquele produto, vai para a prateleira de saldo e é vendido com desconto pelo comercial.
+[17:39] Helena (Analista de processos): Com que frequência?
+[17:41] Sílvia (Recebimento): Uns quinze por cento do que volta para o estoque.
+[17:47] Helena (Analista de processos): E a fita amarela, a assistência técnica é interna?
+[17:52] Renato (Qualidade): Não, é uma empresa de fora, a Tecnofix. Eles passam às quartas-feiras, levam o que tiver, e devolvem consertado em mais ou menos duas semanas, com uma ordem de serviço.
+[18:08] Helena (Analista de processos): E quando volta da Tecnofix?
+[18:11] Renato (Qualidade): Eu testo de novo. Se está bom, fita verde e estoque. Se não está, volta para eles. Tem produto que já foi três vezes.
+[18:23] Helena (Analista de processos): Existe um limite de idas?
+[18:26] Renato (Qualidade): Não tem. Deveria ter. Tem liquidificador que gastou mais de frete e conserto do que vale.
+[18:35] Marcos (Financeiro): Eu pago uma média de oitenta e cinco reais por conserto. Em produto de cento e vinte reais não faz sentido nenhum.
+[18:45] Helena (Analista de processos): E ninguém compara o custo do conserto com o valor do produto antes de mandar?
+[18:51] Renato (Qualidade): Não. Se tem conserto, eu mando. Ninguém nunca me deu uma regra.
+[18:58] Helena (Analista de processos): Anotado. E o descarte?
+[19:02] Renato (Qualidade): Fita vermelha vai para uma gaiola. Uma vez por mês uma empresa de reciclagem recolhe e dá um certificado de destinação. Eu guardo o certificado numa pasta.
+[19:15] Helena (Analista de processos): O fiscal participa da baixa desse produto?
+[19:19] Marcos (Financeiro): Deveria. Tem que emitir a nota de baixa de estoque. A Bia emite quando alguém avisa ela. No inventário de junho a gente achou dezoito itens descartados que ainda constavam no estoque.
+[19:35] Helena (Analista de processos): Por falta de aviso.
+[19:37] Marcos (Financeiro): Por falta de aviso.
+[19:41] Otávio (Atendimento): Gente, eu vou precisar sair em uns quinze minutos. Tem mais alguma coisa comigo?
+[19:48] Helena (Analista de processos): Tem uma: em que momento o cliente é avisado do resultado?
+[19:54] Otávio (Atendimento): Quando o Marcos me avisa que o reembolso saiu, eu escrevo para o cliente e encerro o chamado. No meio do caminho o cliente não sabe de nada. Ele fica me perguntando. Uns quarenta por cento das mensagens que eu recebo são "cadê o meu reembolso".
+[20:14] Helena (Analista de processos): Quarenta por cento é muita coisa.
+[20:17] Otávio (Atendimento): É o meu dia inteiro.
+[20:21] Helena (Analista de processos): E no caso de troca, em vez de reembolso?
+[20:26] Otávio (Atendimento): O cliente escolhe no começo, quando abre o chamado: reembolso ou troca. Se for troca, depois que a inspeção aprova eu faço um pedido novo no ERP com valor zero e a expedição manda. Uns trinta por cento escolhem troca.
+[20:45] Helena (Analista de processos): E se o produto da troca não tem em estoque?
+[20:49] Otávio (Atendimento): Aí eu ofereço o reembolso ou um crédito na loja.
+[20:55] Helena (Analista de processos): Perfeito. Marcos, agora com você. Como é o reembolso?
+[21:01] Marcos (Financeiro): Na sexta eu recebo a planilha da qualidade. Para cada devolução aprovada eu confiro o valor no ERP, vejo como o cliente pagou, e faço o estorno. Cartão eu estorno no portal da operadora. Boleto e Pix eu faço transferência, e aí preciso dos dados bancários.
+[21:23] Helena (Analista de processos): Quem pede os dados bancários?
+[21:26] Marcos (Financeiro): Eu peço para o Otávio, que pede para o cliente, que responde para o Otávio, que me manda. Isso leva dois, três dias.
+[21:37] Otávio (Atendimento): A gente podia pedir isso no começo, quando abre o chamado. Eu sempre falo isso.
+[21:44] Marcos (Financeiro): Podia. Seria ótimo.
+[21:48] Helena (Analista de processos): Fica como sugestão. Tem alguma aprovação no reembolso?
+[21:54] Marcos (Financeiro): Tem. Até quinhentos reais eu faço direto. Acima de quinhentos, o gerente financeiro aprova, que é o Cláudio.
+[22:05] Helena (Analista de processos): E o Cláudio aprova por onde?
+[22:08] Marcos (Financeiro): Por e-mail. Ele é rápido, no mesmo dia. O problema não é ele.
+[22:15] Helena (Analista de processos): Tem uma nota fiscal de devolução nesse caminho?
+[22:20] Marcos (Financeiro): Tem, a Bia do fiscal emite a nota de entrada da devolução. Sem essa nota eu não posso estornar, porque senão o imposto fica errado.
+[22:32] Helena (Analista de processos): Em que momento ela emite? Antes ou depois da inspeção?
+[22:37] Marcos (Financeiro): Depois da inspeção, quando eu mando a lista das aprovadas para ela. Ela emite no ERP e me avisa, no mesmo dia normalmente.
+[22:48] Helena (Analista de processos): Quanto tempo leva tudo, do contato do cliente até o dinheiro voltar?
+[22:54] Marcos (Financeiro): Vinte e três dias em média. O Procon recomenda bem menos. A gente teve onze reclamações no Reclame Aqui no último trimestre só por demora de reembolso.
+[23:09] Otávio (Atendimento): Pessoal, eu vou nessa. Qualquer coisa me chama no telefone.
+[23:14] Helena (Analista de processos): Obrigada, Otávio, boa consulta.
+[23:18] Sílvia (Recebimento): Melhoras!
+[23:20] Otávio (Atendimento): É só dentista. Tchau.
+[23:26] Helena (Analista de processos): Marcos, vi na pauta que você queria falar da reforma do estacionamento.
+[23:32] Marcos (Financeiro): Rapidinho: a partir do dia dez o portão dos fundos fecha para obra. Quem vem de carro entra pela rua lateral. Dura três semanas, se a construtora cumprir.
+[23:44] Sílvia (Recebimento): E os caminhões?
+[23:46] Marcos (Financeiro): Caminhão continua normal, é só o estacionamento de funcionário.
+[23:52] Helena (Analista de processos): Ótimo. Voltando para a devolução: existe algum indicador que vocês acompanham hoje?
+[24:00] Marcos (Financeiro): Só o valor total reembolsado no mês. Fica perto de setenta e oito mil reais.
+[24:08] Helena (Analista de processos): E por motivo? Quantas são por produto errado, por exemplo?
+[24:14] Renato (Qualidade): Eu sei de cabeça que produto errado é muito. Uns vinte e cinco por cento. É erro de separação no depósito, e ninguém devolve essa informação para o depósito.
+[24:27] Sílvia (Recebimento): Eu fico sabendo pelo Renato no almoço.
+[24:32] Helena (Analista de processos): Então não existe um retorno formal da causa para a área que errou.
+[24:37] Renato (Qualidade): Não existe.
+[24:40] Helena (Analista de processos): E avaria de transporte, vocês cobram da transportadora?
+[24:46] Marcos (Financeiro): O contrato permite, tem que abrir a reclamação em até sete dias da entrega. Só que quando a gente descobre a avaria já passaram os sete dias. No ano passado a gente recuperou zero.
+[25:02] Helena (Analista de processos): Zero?
+[25:04] Marcos (Financeiro): Zero. E avaria é uns vinte por cento das devoluções.
+[25:11] Helena (Analista de processos): Quem deveria abrir essa reclamação?
+[25:15] Marcos (Financeiro): Boa pergunta. Não está definido. Eu acho que é o atendimento, o Otávio acha que é a logística.
+[25:25] Helena (Analista de processos): Deixo como pergunta em aberto. Deixa eu repassar o fluxo para ver se entendi. O cliente entra em contato, o Otávio abre o chamado, verifica o prazo, autoriza ou recusa. O cliente posta, a Sílvia recebe e registra, o Renato inspeciona e decide entre estoque, assistência, descarte ou devolver ao cliente. Se aprovou, a Bia emite a nota, o Marcos estorna, com aprovação do Cláudio acima de quinhentos reais, e o Otávio avisa o cliente e encerra.
+[25:58] Marcos (Financeiro): Isso. Só uma correção, eu falei errado antes. O limite não é mais quinhentos. Mudou em setembro. Agora eu faço direto até oitocentos reais, e acima de oitocentos o Cláudio aprova.
+[26:13] Helena (Analista de processos): Oitocentos, então. Obrigada, isso muda o desenho.
+[26:18] Renato (Qualidade): E tem mais uma coisa que eu esqueci. Produto acima de dois mil reais eu não inspeciono sozinho. O Fábio tem que estar junto e os dois assinam o formulário. Foi exigência do seguro.
+[26:33] Helena (Analista de processos): Isso é sempre cumprido?
+[26:36] Renato (Qualidade): Quando o Fábio está. Quando não está, eu espero. Já esperei uma semana.
+[26:44] Sílvia (Recebimento): Também faltou uma: produto químico, tipo tinta e solvente, não pode ficar na bancada. Vai direto para a sala ventilada, e quem inspeciona é a técnica de segurança, a Dora.
+[26:58] Helena (Analista de processos): Isso é frequente?
+[27:01] Sílvia (Recebimento): Umas cinco por mês. Mas é norma, tem que ser assim.
+[27:07] Helena (Analista de processos): Muito bom que vocês lembraram. Marcos, quando a troca é aprovada, a nota de entrada também é emitida?
+[27:15] Marcos (Financeiro): Também. Troca e reembolso, as duas precisam da nota de entrada. Só a recusada por mau uso que não.
+[27:25] Helena (Analista de processos): E para vocês, quando o processo termina?
+[27:30] Marcos (Financeiro): Para mim, quando o estorno aparece no extrato. Eu confiro na segunda-feira seguinte.
+[27:38] Renato (Qualidade): Para o cliente, quando o Otávio encerra o chamado.
+[27:43] Helena (Analista de processos): Vou considerar o encerramento do chamado, depois do aviso ao cliente. Última pergunta: se pudessem mudar uma coisa só, qual seria?
+[27:54] Renato (Qualidade): Registrar a inspeção direto no Zeta. Acaba o papel e acaba a planilha.
+[28:01] Marcos (Financeiro): A mesma. Eu ganharia quase uma semana.
+[28:06] Sílvia (Recebimento): Alguém para cuidar do limbo.
+[28:11] Helena (Analista de processos): Perfeito. Eu mando o desenho para vocês validarem até quinta. Obrigada, gente.
+[28:19] Sílvia (Recebimento): Obrigada. Sobrou bolo, viu?

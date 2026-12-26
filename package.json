@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:desktop": "playwright test -c playwright.desktop.config.ts",
     "check": "npm run typecheck && npm test && vite build && npm run e2e",
     "desktop": "npm run build && electron .",
     "desktop:pack": "npm run build && electron-builder --publish never"
