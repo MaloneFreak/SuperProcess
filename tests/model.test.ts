@@ -111,6 +111,116 @@ describe('normalizeModel', () => {
     expect(validateModel(model).counts.error).toBe(0);
   });
 
+  it('leads rework that returns to the start event to the first step', () => {
+    const { model, repairs } = normalizeModel({
+      lanes: ['Ops'],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Request received', lane: 'Ops' },
+        { id: 'a', type: 'task', name: 'Check request', lane: 'Ops' },
+        { id: 'g', type: 'exclusiveGateway', name: 'Complete?', lane: 'Ops' },
+        { id: 'b', type: 'task', name: 'Ask for details', lane: 'Ops' },
+        { id: 'e', type: 'endEvent', name: 'Request accepted', lane: 'Ops' },
+      ],
+      flows: [
+        { from: 's', to: 'a' },
+        { from: 'a', to: 'g' },
+        { from: 'g', to: 'e', label: 'Yes' },
+        { from: 'g', to: 'b', label: 'No' },
+        { from: 'b', to: 's' },
+      ],
+    });
+    expect(model.nodes.map((n) => n.type)).toEqual(['startEvent', 'task', 'exclusiveGateway', 'task', 'endEvent']);
+    expect(model.flows.find((f) => f.from === 'b')?.to).toBe('a');
+    expect(repairs).toEqual([{ code: 'startReentry', params: { from: 'Ask for details', node: 'Request received', to: 'Check request' } }]);
+    expect(validateModel(model).counts.error).toBe(0);
+  });
+
+  it('gives a gateway that merges and splits a second gateway for the merge', () => {
+    const { model, repairs } = normalizeModel({
+      lanes: ['Ops'],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Order received', lane: 'Ops' },
+        { id: 'a', type: 'task', name: 'Check order', lane: 'Ops' },
+        { id: 'g', type: 'exclusiveGateway', name: 'Complete?', lane: 'Ops' },
+        { id: 'b', type: 'task', name: 'Ask for details', lane: 'Ops' },
+        { id: 'e', type: 'endEvent', name: 'Order accepted', lane: 'Ops' },
+      ],
+      flows: [
+        { from: 's', to: 'a' },
+        { from: 'a', to: 'g' },
+        { from: 'g', to: 'e', label: 'Yes' },
+        { from: 'g', to: 'b', label: 'No' },
+        { from: 'b', to: 'g' },
+      ],
+    });
+    const merge = model.nodes.find((n) => n.id === 'g_merge');
+    expect(merge).toMatchObject({ type: 'exclusiveGateway', name: '', lane: model.nodes[0].lane });
+    expect(model.flows.map((f) => `${f.from}>${f.to}`).sort()).toEqual(['a>g_merge', 'b>g_merge', 'g>b', 'g>e', 'g_merge>g', 's>a']);
+    expect(repairs).toEqual([{ code: 'gatewaySplit', params: { node: 'Complete?' } }]);
+    expect(validateModel(model).issues.filter((i) => i.severity !== 'info')).toEqual([]);
+  });
+
+  it('reports a gateway that merges and splits in a model that was not corrected', () => {
+    const { model } = normalizeModel(purchaseRaw);
+    const gateway = model.nodes.find((n) => n.type === 'exclusiveGateway' && model.flows.filter((f) => f.from === n.id).length > 1)!;
+    const [first] = model.flows.filter((f) => f.from === gateway.id);
+    const mixed = { ...model, flows: [...model.flows, { id: 'back', from: first.to, to: gateway.id, label: '', isDefault: false }] };
+    expect(validateModel(mixed).issues.map((i) => i.code)).toContain('gatewayMixed');
+  });
+
+  it('gives a process that is one closed loop a start', () => {
+    const { model, repairs } = normalizeModel({
+      lanes: ['Ops'],
+      nodes: [
+        { id: 'a', type: 'task', name: 'Plan', lane: 'Ops' },
+        { id: 'g', type: 'exclusiveGateway', name: 'Go on?', lane: 'Ops' },
+        { id: 'e', type: 'endEvent', name: 'Stopped', lane: 'Ops' },
+      ],
+      flows: [
+        { from: 'a', to: 'g' },
+        { from: 'g', to: 'a', label: 'Yes' },
+        { from: 'g', to: 'e', label: 'No' },
+      ],
+    });
+    const start = model.nodes.find((n) => n.type === 'startEvent');
+    expect(model.flows.filter((f) => f.from === start?.id).map((f) => f.to)).toEqual(['a']);
+    expect(repairs).toEqual([{ code: 'startAdded', params: { node: 'Plan' } }]);
+    expect(validateModel(model).counts.error).toBe(0);
+  });
+
+  it('turns message flows round that no event or task of that type can have', () => {
+    const { model, repairs } = normalizeModel({
+      lanes: ['Ops'],
+      externals: [{ id: 'c', name: 'Customer' }],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Request received', lane: 'Ops' },
+        { id: 'a', type: 'task', name: 'Check request', lane: 'Ops' },
+        { id: 't', type: 'sendTask', name: 'Send answer', lane: 'Ops' },
+        { id: 'e', type: 'endEvent', name: 'Done', lane: 'Ops' },
+      ],
+      flows: [
+        { from: 's', to: 'a' },
+        { from: 'a', to: 't' },
+        { from: 't', to: 'e' },
+      ],
+      messageFlows: [
+        { from: 's', to: 'c', label: 'Request' },
+        { from: 'c', to: 't', label: 'Answer' },
+        { from: 'c', to: 'a', label: 'Details' },
+      ],
+    });
+    const [external] = model.externals;
+    expect(model.messageFlows.map((m) => [m.from, m.to, m.label])).toEqual([
+      [external.id, 's', 'Request'],
+      ['t', external.id, 'Answer'],
+      [external.id, 'a', 'Details'],
+    ]);
+    expect(repairs).toEqual([
+      { code: 'messageFlowReversed', params: { from: 'Customer', to: 'Request received' } },
+      { code: 'messageFlowReversed', params: { from: 'Send answer', to: 'Customer' } },
+    ]);
+  });
+
   it('keeps only message flows between a step and an external party', () => {
     const { model, repairs } = normalizeModel({
       ...purchaseRaw,
@@ -179,7 +289,7 @@ describe('validateModel', () => {
       ],
     };
     expect(codes(raw)).toEqual(
-      expect.arrayContaining(['implicitSplit', 'unnamedActivity', 'gatewayMixed', 'splitFlowsUnlabeled', 'splitUnnamed', 'parallelFlowLabeled', 'implicitMerge']),
+      expect.arrayContaining(['implicitSplit', 'unnamedActivity', 'splitFlowsUnlabeled', 'splitUnnamed', 'parallelFlowLabeled', 'implicitMerge']),
     );
   });
 

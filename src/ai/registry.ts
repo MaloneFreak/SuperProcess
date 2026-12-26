@@ -20,6 +20,8 @@ export interface ProviderInfo {
   keyUrl?: string;
   /** Curated models, best default first. Empty when the list is read from the server. */
   models: { id: string; hint: 'recommended' | 'mostCapable' | 'faster' | 'cheapest' }[];
+  /** Models to suggest first when the list is read from the server, best first. */
+  preferred?: string[];
   /** Assumed context window in tokens when the user has not set one. */
   contextTokens: number;
 }
@@ -61,6 +63,8 @@ export const PROVIDERS: ProviderInfo[] = [
     editableUrl: false,
     keyUrl: 'https://aistudio.google.com/apikey',
     models: [],
+    // Always the current Flash, which the free tier includes.
+    preferred: ['gemini-flash-latest'],
     contextTokens: 400_000,
   },
   {
@@ -72,6 +76,7 @@ export const PROVIDERS: ProviderInfo[] = [
     editableUrl: false,
     keyUrl: 'https://openrouter.ai/keys',
     models: [],
+    preferred: ['~anthropic/claude-sonnet-latest'],
     contextTokens: 120_000,
   },
   {
@@ -154,11 +159,15 @@ export function createProvider(config: ProviderConfig): AiProvider {
  * Picks a sensible default from a provider's live model list: prefer general
  * chat models, newest generation first, and skip specialised variants.
  */
-export function suggestModel(ids: string[]): string {
-  const skip = /embed|whisper|tts|audio|realtime|image|dall|moderation|vision-preview|search|transcribe|rerank|guard|instruct|-nano|:free/i;
+export function suggestModel(ids: string[], preferred: string[] = []): string {
+  const known = preferred.find((id) => ids.includes(id));
+  if (known) return known;
+  const skip =
+    /embed|whisper|tts|audio|realtime|-live|image|banana|dall|veo|lyria|genie|moderation|vision-preview|research|search|transcribe|translate|rerank|guard|robotics|computer-use|antigravity|decision|codex|instruct|-nano|:(free|batch|tee)$/i;
   const candidates = ids.filter((id) => !skip.test(id));
   const score = (id: string): number => {
-    const version = id.match(/(\d+(?:\.\d+)?)/);
+    // "27b" is a size and "12-2024" a date, neither is a generation.
+    const version = id.match(/(?<![\d.])(\d+(?:\.\d+)?)(?![\d.]*b\b|-20\d\d)/i);
     let value = version ? Number(version[1]) : 0;
     if (value > 100) value = 0; // a date or build number, not a generation
     if (/pro|opus|large|sonnet/i.test(id)) value += 0.4;

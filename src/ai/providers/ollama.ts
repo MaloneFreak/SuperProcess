@@ -5,11 +5,12 @@
  * download models with progress.
  */
 import { AiError, type AiProvider, type ChatRequest, type ChatResult, type ModelInfo, type ProviderConfig } from '../types';
+import { endsRepeating, repetitionWatch } from '../repetition';
 import { joinUrl, lines, request } from './http';
 
 interface ChatChunk {
   model?: string;
-  message?: { content?: string };
+  message?: { content?: string; thinking?: string };
   done?: boolean;
   done_reason?: string;
   prompt_eval_count?: number;
@@ -25,10 +26,27 @@ export interface PullProgress {
   total?: number;
 }
 
+const LOOPING = 'The model kept repeating itself.';
+
 export class OllamaProvider implements AiProvider {
+  /** Whether answers are held to their schema; switched off once that has trapped the model. */
+  private constrain = true;
+
   constructor(readonly config: ProviderConfig) {}
 
   async chat(req: ChatRequest): Promise<ChatResult> {
+    try {
+      return await this.attempt(req, this.constrain, 0.2);
+    } catch (error) {
+      if (!(error instanceof AiError) || error.kind !== 'looping') throw error;
+      // Being held to a schema is what usually traps a small model, and a low
+      // temperature keeps it there. The prompt describes the format too.
+      this.constrain = false;
+      return this.attempt(req, false, 0.7);
+    }
+  }
+
+  private async attempt(req: ChatRequest, constrain: boolean, temperature: number): Promise<ChatResult> {
     const user = req.context ? `${req.context}\n\n${req.prompt}` : req.prompt;
     const response = await request(joinUrl(this.config.baseUrl, 'api/chat'), {
       method: 'POST',
@@ -41,12 +59,15 @@ export class OllamaProvider implements AiProvider {
           { role: 'system', content: req.system },
           { role: 'user', content: user },
         ],
-        ...(req.schema ? { format: req.schema } : {}),
-        options: { num_ctx: this.config.contextTokens, temperature: 0.2 },
+        ...(req.schema && constrain ? { format: req.schema } : {}),
+        options: { num_ctx: this.config.contextTokens, temperature },
       }),
     });
 
     let text = '';
+    let thinking = '';
+    const stuck = repetitionWatch();
+    const stuckThinking = repetitionWatch();
     let model = this.config.model;
     let reason: string | undefined;
     let done = false;
@@ -68,6 +89,11 @@ export class OllamaProvider implements AiProvider {
       if (chunk.message?.content) {
         text += chunk.message.content;
         req.onText?.(text);
+        if (stuck(text)) throw new AiError('looping', LOOPING);
+      }
+      if (chunk.message?.thinking) {
+        thinking += chunk.message.thinking;
+        if (stuckThinking(thinking)) throw new AiError('looping', LOOPING);
       }
       if (chunk.done) {
         done = true;
@@ -76,6 +102,7 @@ export class OllamaProvider implements AiProvider {
         usage.outputTokens = chunk.eval_count ?? 0;
       }
     }
+    if (endsRepeating(text)) throw new AiError('looping', LOOPING);
     if (reason === 'length') throw new AiError('truncated', 'The answer was cut off because it reached the output limit.');
     if (!text.trim()) throw new AiError('invalidOutput', 'The model returned an empty answer.');
     return { text, model, usage, interrupted: !done };

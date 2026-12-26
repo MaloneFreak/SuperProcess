@@ -27,19 +27,24 @@ import {
 
 export interface Repair {
   code:
+    /** The answer the model was read from ended early. */
+    | 'answerCutOff'
     | 'laneCreated'
     | 'nodeLaneDefaulted'
     | 'flowDropped'
     | 'duplicateFlowRemoved'
     | 'selfLoopRemoved'
     | 'gatewayRemoved'
+    | 'gatewaySplit'
     | 'startAdded'
+    | 'startReentry'
     | 'endAdded'
     | 'typeCoerced'
     | 'boundaryDetached'
     | 'nodeRemoved'
     | 'emptyLaneRemoved'
     | 'messageFlowDropped'
+    | 'messageFlowReversed'
     | 'externalRemoved';
   params: Record<string, string>;
 }
@@ -263,6 +268,13 @@ function coerceEventKind(type: NodeType, kind: EventKind, name: string): { type:
   return { type, kind: allowed.includes(kind) ? kind : allowed[0] };
 }
 
+/** Events and tasks that only ever receive a message. */
+const cannotSend = (node: ProcessNode): boolean =>
+  node.type === 'startEvent' || node.type === 'intermediateCatchEvent' || node.type === 'receiveTask';
+/** Events and tasks that only ever send one. An untyped throw event may stand for either. */
+const cannotReceive = (node: ProcessNode): boolean =>
+  node.type === 'endEvent' || node.type === 'sendTask' || (node.type === 'intermediateThrowEvent' && node.eventKind === 'message');
+
 function unwrap(raw: unknown): Raw {
   if (!isRecord(raw)) return {};
   for (const key of ['process', 'model', 'bpmn', 'result', 'data']) {
@@ -455,6 +467,32 @@ export function normalizeModel(input: unknown): NormalizeResult {
     return { incoming, outgoing };
   };
 
+  // ── Rework that returns to the start event ──────────────────────────────
+  // Nothing flows into a start event. What comes back to it means "begin again",
+  // so it goes to the first step instead and the process keeps its start.
+  for (const start of nodes.filter((n) => n.type === 'startEvent')) {
+    const { incoming, outgoing } = degree();
+    const [first, ...others] = outgoing.get(start.id)!;
+    if (!first || others.length > 0) continue;
+    const after = new Set<string>([start.id]);
+    const queue = [start.id];
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      const next = [...outgoing.get(id)!.map((f) => f.to), ...nodes.filter((n) => n.attachedTo === id).map((n) => n.id)];
+      for (const target of next) {
+        if (after.has(target)) continue;
+        after.add(target);
+        queue.push(target);
+      }
+    }
+    for (const flow of incoming.get(start.id)!) {
+      if (!after.has(flow.from)) continue;
+      repairs.push({ code: 'startReentry', params: { from: label(flow.from), node: label(start.id), to: label(first.to) } });
+      flow.to = first.to;
+    }
+  }
+  dedupe();
+
   // ── Events used in the wrong position ───────────────────────────────────
   {
     const { incoming, outgoing } = degree();
@@ -500,6 +538,23 @@ export function normalizeModel(input: unknown): NormalizeResult {
     dedupe();
   }
 
+  const blank = (id: string, type: NodeType, nodeName: string, lane: string): ProcessNode => ({
+    id,
+    type,
+    name: nodeName,
+    lane,
+    eventKind: 'none',
+    attachedTo: '',
+    interrupting: true,
+    loop: 'none',
+    description: '',
+    systems: [],
+    inputs: [],
+    outputs: [],
+    duration: '',
+    issues: [],
+  });
+
   // ── Loose ends: every path starts at a start event and ends at an end event
   {
     let { incoming, outgoing } = degree();
@@ -526,22 +581,6 @@ export function normalizeModel(input: unknown): NormalizeResult {
     ({ incoming, outgoing } = degree());
 
     const added: ProcessNode[] = [];
-    const blank = (id: string, type: NodeType, nodeName: string, lane: string): ProcessNode => ({
-      id,
-      type,
-      name: nodeName,
-      lane,
-      eventKind: 'none',
-      attachedTo: '',
-      interrupting: true,
-      loop: 'none',
-      description: '',
-      systems: [],
-      inputs: [],
-      outputs: [],
-      duration: '',
-      issues: [],
-    });
 
     for (const node of nodes) {
       if (node.type === 'boundaryEvent') continue;
@@ -571,6 +610,30 @@ export function normalizeModel(input: unknown): NormalizeResult {
       }
     }
     nodes.push(...added);
+
+    // A process that is one big loop has no loose end to hang a start on.
+    if (nodes.length > 0 && !nodes.some((n) => n.type === 'startEvent')) {
+      const first = nodes.find((n) => n.type !== 'boundaryEvent') ?? nodes[0];
+      const start = blank(ids.claim('start_auto', 'start'), 'startEvent', names.start, first.lane);
+      nodes.unshift(start);
+      flows.push({ id: ids.claim('f_start_auto', 'f'), from: start.id, to: first.id, label: '', isDefault: false });
+      repairs.push({ code: 'startAdded', params: { node: first.name || first.id } });
+    }
+  }
+
+  // ── Gateways that merge and split at once ───────────────────────────────
+  // The two jobs go to two gateways, which changes nothing about the paths.
+  {
+    const { incoming, outgoing } = degree();
+    nodes = nodes.flatMap((node) => {
+      if (!isGateway(node.type) || incoming.get(node.id)!.length < 2 || outgoing.get(node.id)!.length < 2) return [node];
+      const type = node.type === 'eventBasedGateway' ? 'exclusiveGateway' : node.type;
+      const merge = blank(ids.claim(`${node.id}_merge`, 'g'), type, '', node.lane);
+      for (const flow of incoming.get(node.id)!) flow.to = merge.id;
+      flows.push({ id: ids.claim(`f_${merge.id}`, 'f'), from: merge.id, to: node.id, label: '', isDefault: false });
+      repairs.push({ code: 'gatewaySplit', params: { node: node.name || node.id } });
+      return [merge, node];
+    });
   }
 
   // ── Default-flow markers ────────────────────────────────────────────────
@@ -605,8 +668,19 @@ export function normalizeModel(input: unknown): NormalizeResult {
     const seen = new Set<string>();
     for (const entry of list(pick(raw, 'messageFlows', 'messages'))) {
       if (!isRecord(entry)) continue;
-      const fromRef = text(pick(entry, 'from', 'source', 'sourceRef'));
-      const toRef = text(pick(entry, 'to', 'target', 'targetRef'));
+      let fromRef = text(pick(entry, 'from', 'source', 'sourceRef'));
+      let toRef = text(pick(entry, 'to', 'target', 'targetRef'));
+      // The request that starts a process often comes drawn the wrong way round.
+      const sender = byId.get(resolveNode(fromRef) ?? '');
+      const receiver = byId.get(resolveNode(toRef) ?? '');
+      if (
+        (sender && cannotSend(sender) && externalByRef.has(toRef.toLowerCase())) ||
+        (receiver && cannotReceive(receiver) && externalByRef.has(fromRef.toLowerCase()))
+      ) {
+        [fromRef, toRef] = [toRef, fromRef];
+        const name = (ref: string): string => externalsAll.find((e) => e.id === externalByRef.get(ref.toLowerCase()))?.name ?? label(resolveNode(ref) ?? ref);
+        repairs.push({ code: 'messageFlowReversed', params: { from: name(fromRef), to: name(toRef) } });
+      }
       // Externals win over nodes when a reference is ambiguous.
       const fromExt = externalByRef.get(fromRef.toLowerCase());
       const toExt = externalByRef.get(toRef.toLowerCase());

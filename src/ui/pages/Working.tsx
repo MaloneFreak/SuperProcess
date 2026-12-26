@@ -9,9 +9,9 @@ import { failureText } from '../errors';
 import { Button, Card, Spinner } from '../components/ui';
 
 type Stage = Work['stage'];
-const ORDER: Stage[] = ['read', 'condense', 'model', 'check', 'repair', 'layout'];
+const ORDER: Stage[] = ['read', 'condense', 'model', 'check', 'review', 'repair', 'layout'];
 /** Stages that only appear when they actually happen. */
-const OPTIONAL: Stage[] = ['condense', 'repair'];
+const OPTIONAL: Stage[] = ['condense', 'review', 'repair'];
 
 function FlowAnimation(): ReactNode {
   return (

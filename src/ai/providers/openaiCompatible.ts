@@ -4,16 +4,25 @@
  * vLLM, Jan and others.
  */
 import { AiError, type AiProvider, type ChatRequest, type ChatResult, type ModelInfo, type ProviderConfig } from '../types';
+import { endsRepeating, repetitionWatch } from '../repetition';
 import { joinUrl, lines, request } from './http';
 
-type FormatMode = 'schema' | 'object' | 'none';
+/** How the answer's format is enforced, strictest first. */
+const FORMATS = ['schema', 'object', 'none'] as const;
+type FormatMode = (typeof FORMATS)[number];
 
 interface Chunk {
   model?: string;
-  choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+  choices?: {
+    /** Servers name the model's reasoning in one of two ways. */
+    delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null };
+    finish_reason?: string | null;
+  }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null;
   error?: { message?: string };
 }
+
+const LOOPING = 'The model kept repeating itself.';
 
 export class OpenAiCompatibleProvider implements AiProvider {
   /** Not every server supports schema-constrained output; remember what worked. */
@@ -49,19 +58,36 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async chat(req: ChatRequest): Promise<ChatResult> {
+    try {
+      return await this.attempt(req);
+    } catch (error) {
+      if (!(error instanceof AiError) || error.kind !== 'looping') throw error;
+      // Being held to a schema is what usually traps a model; the prompt
+      // describes the format too, so the second try leaves the model free.
+      this.loosen('none');
+      return this.attempt(req);
+    }
+  }
+
+  /** Reports run in parallel: one that is still on a stricter format must not undo what another has learnt. */
+  private loosen(mode: FormatMode): void {
+    if (FORMATS.indexOf(mode) > FORMATS.indexOf(this.format)) this.format = mode;
+  }
+
+  private async attempt(req: ChatRequest): Promise<ChatResult> {
     const url = joinUrl(this.config.baseUrl, 'chat/completions');
-    const fallbacks: FormatMode[] = this.format === 'schema' ? ['schema', 'object', 'none'] : this.format === 'object' ? ['object', 'none'] : ['none'];
+    const fallbacks: readonly FormatMode[] = req.schema ? FORMATS.slice(FORMATS.indexOf(this.format)) : ['none'];
 
     let response: Response | undefined;
     let lastError: unknown;
-    for (const mode of req.schema ? fallbacks : (['none'] as FormatMode[])) {
+    for (const mode of fallbacks) {
       try {
         response = await request(
           url,
           { method: 'POST', headers: this.headers(), body: this.body(req, mode), signal: req.signal },
           { retry: true },
         );
-        if (req.schema) this.format = mode;
+        if (req.schema) this.loosen(mode);
         break;
       } catch (error) {
         lastError = error;
@@ -72,6 +98,9 @@ export class OpenAiCompatibleProvider implements AiProvider {
     if (!response) throw lastError;
 
     let text = '';
+    let reasoning = '';
+    const stuck = repetitionWatch();
+    const stuckReasoning = repetitionWatch();
     let model = this.config.model;
     let finish: string | null | undefined;
     let done = false;
@@ -100,6 +129,12 @@ export class OpenAiCompatibleProvider implements AiProvider {
       if (choice?.delta?.content) {
         text += choice.delta.content;
         req.onText?.(text);
+        if (stuck(text)) throw new AiError('looping', LOOPING);
+      }
+      const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
+      if (typeof thought === 'string') {
+        reasoning += thought;
+        if (stuckReasoning(reasoning)) throw new AiError('looping', LOOPING);
       }
       if (choice?.finish_reason) finish = choice.finish_reason;
       if (chunk.usage) {
@@ -108,8 +143,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
         usage.cachedTokens = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
       }
     }
+    // Google stops an answer that recites or repeats itself; elsewhere a repetition runs into the output limit.
+    if (/recitation/i.test(finish ?? '') || endsRepeating(text)) throw new AiError('looping', LOOPING);
     if (finish === 'length') throw new AiError('truncated', 'The answer was cut off because it reached the output limit.');
-    if (finish === 'content_filter') throw new AiError('refusal', 'The provider filtered this request.');
+    if (finish?.startsWith('content_filter')) throw new AiError('refusal', 'The provider filtered this request.');
     if (!text.trim()) throw new AiError('invalidOutput', 'The model returned an empty answer.');
     // Servers end an answer with a finish reason, [DONE] or both. Neither means the connection dropped.
     return { text, model, usage, interrupted: !finish && !done };

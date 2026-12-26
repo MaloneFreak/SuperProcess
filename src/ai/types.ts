@@ -72,11 +72,15 @@ export type AiErrorKind =
   | 'network'
   | 'modelNotFound'
   | 'refusal'
+  /** The model got stuck writing the same words over and over. */
+  | 'looping'
   | 'truncated'
   | 'invalidOutput'
   | 'tooLong'
   | 'badRequest'
   | 'server'
+  /** The provider has more requests than it can serve right now. */
+  | 'overloaded'
   | 'aborted'
   | 'notConfigured';
 

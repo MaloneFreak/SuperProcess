@@ -2,9 +2,11 @@
 import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { exportDiagram, type DiagramFormat } from '../../core/export';
 import { layoutProcess } from '../../core/layout/layout';
 import { computeStats } from '../../core/model/stats';
+import type { Repair } from '../../core/model/normalize';
 import type { ProcessNode } from '../../core/model/types';
 import { validateModel, type Severity } from '../../core/model/validate';
 import { formatDate } from '../../core/report/document';
@@ -20,6 +22,12 @@ import { ReportsPanel } from '../components/Reports';
 import { Badge, Button, Card, Notice, Segmented, Spinner, type Tone } from '../components/ui';
 
 type Tab = 'overview' | 'quality' | 'notes' | 'step';
+
+/** What a correction did, with the node types by the names the user knows. */
+function repairText(t: TFunction, { code, params }: Repair): string {
+  if (code !== 'typeCoerced') return t(`repair.${code}`, params);
+  return t('repair.typeCoerced', { ...params, from: t(`nodeType.${params.from}`), to: t(`nodeType.${params.to}`) });
+}
 
 const SEVERITY_TONE: Record<Severity, Tone> = { error: 'bad', warning: 'warn', info: 'info' };
 const SEVERITY_ICON = { error: CircleAlert, warning: TriangleAlert, info: Info };
@@ -201,6 +209,9 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     [model, layout, theme, selected, dark],
   );
 
+  const cutOff = analysis?.repairs.some((repair) => repair.code === 'answerCutOff');
+  const corrections = analysis?.repairs.filter((repair) => repair.code !== 'answerCutOff') ?? [];
+
   // Shown by the error boundary, like a record that cannot be drawn.
   if (failure) throw failure;
   if (analysis && !model) throw new Error('The record has no process model.');
@@ -272,6 +283,14 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       <button type="button" onClick={() => navigate({ name: 'home' })} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg">
         <ArrowLeft size={15} /> {t('result.allAnalyses')}
       </button>
+
+      {cutOff && (
+        <div className="mb-4" data-testid="cut-off">
+          <Notice tone="warn" icon={<TriangleAlert size={16} className="text-warn" />}>
+            {t('repair.answerCutOff')}
+          </Notice>
+        </div>
+      )}
 
       {unsaved && (
         <div className="mb-4" data-testid="unsaved">
@@ -404,7 +423,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
                     })}
                   </ul>
                 )}
-                {analysis.repairs.length > 0 && <ListBlock title={t('result.repairsTitle')} items={analysis.repairs.map((repair) => t(`repair.${repair.code}`, repair.params))} />}
+                {corrections.length > 0 && <ListBlock title={t('result.repairsTitle')} items={corrections.map((repair) => repairText(t, repair))} />}
               </>
             )}
 

@@ -4,6 +4,11 @@ import type { BrowserContext, Download, Page, Route } from '@playwright/test';
 export const MODEL = readFileSync(new URL('./fixtures/model.json', import.meta.url), 'utf8');
 export const REPORT = JSON.parse(readFileSync(new URL('./fixtures/report.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
+/** A review that finds the model faithful. */
+const REVIEW = JSON.stringify({
+  rules: Array.from({ length: 6 }, (_, i) => ({ quote: `Rule ${i}`, correctedBy: '', path: '', faithful: true, problem: '', fix: '' })),
+});
+
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
 /** A Messages API reply, as the server-sent events the SDK expects. */
@@ -45,9 +50,15 @@ export interface SeenRequest {
   };
 }
 
+/** Whether a request asks to compare the model with the sources. */
+export function isReview(body: SeenRequest['body']): boolean {
+  return body.system.startsWith('You check a process model');
+}
+
 /**
  * Stands in for api.anthropic.com: looks up models, maps the process with the
- * fixture model and writes the fixture report, titled after the requested angle.
+ * fixture model, finds nothing wrong with it and writes the fixture report,
+ * titled after the requested angle.
  */
 export async function mockAnthropic(page: Page, options: { delay?: number; fail?: number } = {}): Promise<SeenRequest[]> {
   const seen: SeenRequest[] = [];
@@ -73,6 +84,7 @@ export async function mockAnthropic(page: Page, options: { delay?: number; fail?
     }
     await new Promise((resolve) => setTimeout(resolve, options.delay ?? 300));
     let text = MODEL;
+    if (isReview(body)) text = REVIEW;
     if (body.system.includes('principal consultant')) {
       const prompt = body.messages[0].content.map((part) => part.text).join('\n');
       const angle = prompt.match(/Angle: ([^.\n]+)/)?.[1] ?? 'report';

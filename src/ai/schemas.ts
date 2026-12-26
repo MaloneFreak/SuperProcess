@@ -23,6 +23,7 @@ const strings = (description?: string): JsonSchema => ({
   items: { type: 'string' },
   ...(description ? { description } : {}),
 });
+const boolean = (description: string): JsonSchema => ({ type: 'boolean', description });
 const array = (items: JsonSchema, description?: string): JsonSchema => ({
   type: 'array',
   items,
@@ -74,6 +75,20 @@ export const PROCESS_SCHEMA: JsonSchema = object({
   openQuestions: strings(),
 });
 
+export const REVIEW_SCHEMA: JsonSchema = object({
+  rules: array(
+    object({
+      quote: string('The words of the source that state the rule, copied literally. One sentence at most.'),
+      correctedBy: string('Words from later in the sources that change or withdraw this rule, copied literally. Empty when nobody did.'),
+      path: string('Names of the steps such a case passes in the model, in the order of the flows, from the one concerned to the end event, e.g. "Amount above 5,000? > Approve order > Send order > Order sent". Empty when the model has no such path.'),
+      faithful: boolean('Whether that path does what the quote says.'),
+      problem: string('When it does not: what the model gets wrong or leaves out. Otherwise empty.'),
+      fix: string('When it does not: the change to make, that is which node or flow to add, move or remove. Otherwise empty.'),
+    }),
+    'Every rule the sources state, in the order of the sources, 25 at most.',
+  ),
+});
+
 export const REPORT_SCHEMA: JsonSchema = object({
   title: string(),
   executiveSummary: string('The conclusions a decision maker needs, in three to six sentences.'),
@@ -121,3 +136,20 @@ export const REPORT_SCHEMA: JsonSchema = object({
   openQuestions: strings(),
   limitations: string(),
 });
+
+/**
+ * A schema in compact type notation, to put in a prompt. Many servers and
+ * models ignore a schema or cannot be held to one, and only fill in the fields
+ * the prompt names.
+ */
+export function describeSchema(schema: JsonSchema, indent = ''): string {
+  if (Array.isArray(schema.enum)) return schema.enum.map((value) => JSON.stringify(value)).join(' | ');
+  if (schema.type === 'array') return `Array<${describeSchema(schema.items as JsonSchema, indent)}>`;
+  if (schema.type !== 'object') return String(schema.type);
+  const inner = `${indent}  `;
+  const fields = Object.entries(schema.properties as Props).map(([name, value]) => {
+    const note = typeof value.description === 'string' ? ` // ${value.description}` : '';
+    return `${inner}"${name}": ${describeSchema(value, inner)}${note}`;
+  });
+  return `{\n${fields.join('\n')}\n${indent}}`;
+}

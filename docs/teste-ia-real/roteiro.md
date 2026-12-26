@@ -6,7 +6,7 @@ Os testes automáticos usam respostas de IA simuladas. Este roteiro cobre o que 
 
 ## Antes de começar
 
-1. Use uma versão do app que já inclua o [PR 2](https://github.com/MaloneFreak/SuperProcess/pull/2), que corrige falhas com reuniões longas. A release `v0.1.0` ainda não o inclui. Depois do merge, abra [Build the desktop apps](https://github.com/MaloneFreak/SuperProcess/actions/workflows/release.yml), clique em **Run workflow** e baixe o arquivo do seu sistema no fim da página da execução. O sistema avisa que o app não é assinado; isso é esperado.
+1. Use uma versão do app mais nova que a `v0.1.0`, que ainda falha com reuniões longas. Se não houver release mais nova, abra [Build the desktop apps](https://github.com/MaloneFreak/SuperProcess/actions/workflows/release.yml), clique em **Run workflow** e baixe o arquivo do seu sistema no fim da página da execução. O sistema avisa que o app não é assinado; isso é esperado.
 2. Instale o [Ollama](https://ollama.com/download) e deixe-o aberto.
 3. Baixe [`reuniao-longa.txt`](reuniao-longa.txt). É uma reunião fictícia de 28 minutos sobre devolução de mercadorias, com conversa paralela e correções no final, como numa reunião real.
 
@@ -39,6 +39,8 @@ Adicione `reuniao-longa.txt` e analise duas vezes, mudando só a **Janela de con
 - [ ] A terminou. Tempo: ______ Etapas: ______
 - [ ] B terminou. Tempo: ______ Etapas: ______
 
+Depois do mapa, o app mostra "Conferindo o mapa com o material" (só quando a janela comporta) e, se achar diferenças, "Refinando o modelo". Cada uma dessas etapas é mais um pedido à IA e soma tempo.
+
 Se a rodada B travar o computador, cancele e anote. Em qualquer rodada, anote também se a contagem ficou parada por vários minutos sem sinal de vida.
 
 Confira em cada mapa os pontos abaixo. Eles estão espalhados pela reunião, e os três últimos só aparecem no fim:
@@ -70,9 +72,9 @@ Use a janela padrão, de 16.384. O app deve condensar a reunião, às vezes em m
 
 Não feche o app durante uma análise ou um relatório: o trabalho em andamento se perde.
 
-## Parte 2: IA na nuvem (opcional, cobrada pelo provedor)
+## Parte 2: IA na nuvem (opcional)
 
-Use a sua própria chave, digitada só no app, e um material sem dados sigilosos. Defina antes um limite de gasto no site do provedor.
+Use a sua própria chave, digitada só no app, e um material sem dados sigilosos. O Gemini tem um nível gratuito, com poucos pedidos por minuto; o app espera e tenta de novo quando esse limite é atingido. Os outros provedores cobram pelo uso: defina antes um limite de gasto no site deles.
 
 - [ ] Repita a reunião longa. Ela deve ir sem condensar. Tempo: ______ Acertos na tabela: ______ de 8
 - [ ] Gere três relatórios de uma vez. Os três terminaram.

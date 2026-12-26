@@ -1,10 +1,13 @@
 /** fetch helpers shared by the HTTP-based providers. */
 import { AiError, type AiErrorKind } from '../types';
 
-/** Waits before the second, third and fourth try, when the provider does not say how long to wait. */
-const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
-/** A longer wait than this is reported to the user instead of leaving them in front of a spinner. */
-const MAX_RETRY_WAIT_MS = 60_000;
+/** Waits before each new try, when the provider does not say how long to wait. Free tiers are often busy for a minute. */
+const RETRY_DELAYS_MS = [1_000, 3_000, 9_000, 20_000, 30_000];
+/**
+ * A longer wait than this is reported to the user instead of leaving them in
+ * front of a spinner. Limits per minute ask for up to a minute.
+ */
+const MAX_RETRY_WAIT_MS = 65_000;
 
 /** How long to wait before trying a failed request again, or null when trying again cannot help. */
 function retryDelay(status: number, headers: Headers, body: string, attempt: number): number | null {
@@ -69,7 +72,10 @@ async function send(url: string, init: RequestInit): Promise<Sent> {
   try {
     body = await response.text();
     try {
-      const parsed = JSON.parse(body) as { error?: { message?: string } | string; message?: string };
+      type Reply = { error?: { message?: string } | string; message?: string };
+      const reply = JSON.parse(body) as Reply | Reply[];
+      // Google wraps the error in a list.
+      const parsed = Array.isArray(reply) ? (reply[0] ?? {}) : reply;
       detail = typeof parsed.error === 'string' ? parsed.error : (parsed.error?.message ?? parsed.message ?? body);
     } catch {
       detail = body;
@@ -84,9 +90,12 @@ async function send(url: string, init: RequestInit): Promise<Sent> {
 
 function errorKind(status: number, detail: string): AiErrorKind {
   if (status === 401 || status === 403) return 'auth';
+  // Google answers a wrong key with 400.
+  if (status === 400 && /api key|authorization header/i.test(detail)) return 'auth';
   if (status === 404) return 'modelNotFound';
   if (status === 429) return 'rateLimit';
   if (status === 413 || /context length|context window|too long|maximum context|too many tokens/i.test(detail)) return 'tooLong';
+  if (status === 503 || status === 529) return 'overloaded';
   if (status >= 500) return 'server';
   return 'badRequest';
 }
@@ -117,6 +126,8 @@ export async function* lines(response: Response, signal?: AbortSignal): AsyncGen
     }
     throw new AiError('network', error instanceof Error ? error.message : String(error));
   } finally {
+    // When the caller stops early, the server must stop generating too.
+    reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
