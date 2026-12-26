@@ -6,7 +6,7 @@ Os testes automáticos usam respostas de IA simuladas. Este roteiro cobre o que 
 
 ## Antes de começar
 
-1. Instale o app pela página de [Releases](https://github.com/MaloneFreak/SuperProcess/releases) (no Windows, `windows-setup.exe` ou `windows-portable.exe`). O sistema avisa que o app não é assinado; isso é esperado.
+1. Use uma versão do app que já inclua o [PR 2](https://github.com/MaloneFreak/SuperProcess/pull/2), que corrige falhas com reuniões longas. A release `v0.1.0` ainda não o inclui. Depois do merge, abra [Build the desktop apps](https://github.com/MaloneFreak/SuperProcess/actions/workflows/release.yml), clique em **Run workflow** e baixe o arquivo do seu sistema no fim da página da execução. O sistema avisa que o app não é assinado; isso é esperado.
 2. Instale o [Ollama](https://ollama.com/download) e deixe-o aberto.
 3. Baixe [`reuniao-longa.txt`](reuniao-longa.txt). É uma reunião fictícia de 28 minutos sobre devolução de mercadorias, com conversa paralela e correções no final, como numa reunião real.
 
@@ -33,8 +33,8 @@ Adicione `reuniao-longa.txt` e analise duas vezes, mudando só a **Janela de con
 
 | Rodada | Janela | O que deve acontecer |
 |---|---|---|
-| A | 16.384 (padrão) | Aparece "Condensando transcrições longas", com 3 partes, e depois o mapa |
-| B | 32.768 | Vai direto para "Entendendo o processo", sem condensar. Usa mais memória |
+| A | 8.192 | Aparece "Condensando transcrições longas", com cerca de 5 partes, e depois o mapa |
+| B | 16.384 (padrão) | Vai direto para "Entendendo o processo", sem condensar. Usa mais memória |
 
 - [ ] A terminou. Tempo: ______ Etapas: ______
 - [ ] B terminou. Tempo: ______ Etapas: ______
@@ -58,7 +58,7 @@ Também não devem aparecer a obra do estacionamento, o bolo nem o dentista.
 
 ### 4. Uma reunião sua, de uma hora ou mais
 
-Use a janela de 32.768 ou maior. Com 16.384, é provável que o app leia todas as partes e só então diga que o material é longo demais: em simulação, foi o que ocorreu com cerca de 60 mil caracteres. A janela de 8.192 falha sempre que há transcrição para condensar.
+Use a janela padrão, de 16.384. O app deve condensar a reunião, às vezes em mais de uma passada, e entregar o mapa. Se o resultado perder muitos detalhes, repita com 32.768, se a memória permitir.
 
 - [ ] Terminou, ou a mensagem de erro disse o que fazer. Mensagem: ______
 
