@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { download, mockAnthropic, setUpWithClaude, setUpWithoutAi, usePlainDownloads } from './helpers';
+import { download, mockAnthropic, setUpWithClaude, setUpWithoutAi, simplePdf, usePlainDownloads } from './helpers';
 
 test.beforeEach(async ({ context, page }) => {
   await usePlainDownloads(context);
@@ -234,4 +234,24 @@ test('connects a local model through Ollama and downloads one', async ({ page })
   // The context window is set explicitly and the answer is schema-constrained.
   expect(chats[0]).toMatchObject({ model: 'qwen3:8b', options: { num_ctx: 16384 } });
   expect(chats[0].format).toMatchObject({ type: 'object' });
+});
+
+test('reads a PDF for the first time while offline', async ({ context, page }) => {
+  await setUpWithoutAi(page);
+  // The app registers its service worker on https only, so do it here by hand.
+  await page.evaluate(async () => {
+    const controlled = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    await navigator.serviceWorker.register('./sw.js');
+    await controlled;
+  });
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'minutes.pdf',
+    mimeType: 'application/pdf',
+    buffer: simplePdf('The clerk checks the order.'),
+  });
+  await expect(page.getByTestId('file-list')).toContainText('minutes.pdf');
+  await expect(page.getByTestId('file-error')).toHaveCount(0);
 });

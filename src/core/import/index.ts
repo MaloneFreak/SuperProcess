@@ -60,7 +60,27 @@ export function extensionOf(name: string): string {
 function decodeText(bytes: Uint8Array): string {
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
-  return new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    const text = new TextDecoder('utf-8').decode(bytes);
+    return isMisreadWindows1252(text) ? new TextDecoder('windows-1252').decode(bytes) : text;
+  }
+}
+
+/**
+ * Whether text that is not valid UTF-8 was saved as Windows-1252, the default
+ * of older Windows programs. Read as UTF-8, nearly all of its accented letters
+ * break. A UTF-8 file with a few damaged bytes still has more intact ones.
+ */
+function isMisreadWindows1252(text: string): boolean {
+  let broken = 0;
+  let intact = 0;
+  for (const char of text) {
+    if (char === '\uFFFD') broken++;
+    else if (char > '\x7F') intact++;
+  }
+  return broken > intact;
 }
 
 function looksBinary(bytes: Uint8Array): boolean {
