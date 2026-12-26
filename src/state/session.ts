@@ -7,13 +7,26 @@
 import { create } from 'zustand';
 import { analyze, runReportJobs, writeReport, type AnalyzeProgress } from '../ai/pipeline';
 import { createProvider, isConfigured, providerInfo } from '../ai/registry';
+import { resumable, type Answers, type ResumableProvider } from '../ai/resume';
 import { AiError, EMPTY_USAGE, isAbort, type AiErrorKind } from '../ai/types';
 import type { DiagramFormat } from '../core/export';
 import type { SourceDocument } from '../core/import';
 import type { Report } from '../core/report/types';
 import { newId } from '../lib/util';
 import { sampleModel, sampleTranscript } from '../samples/sample';
-import { deleteAnalysis, listAnalyses, loadAnalysis, saveAnalysis, summarize, type Analysis, type AnalysisSummary } from './history';
+import {
+  clearAnswers,
+  clearHistory,
+  deleteAnalysis,
+  listAnalyses,
+  loadAnalysis,
+  loadAnswers,
+  saveAnalysis,
+  saveAnswers,
+  summarize,
+  type Analysis,
+  type AnalysisSummary,
+} from './history';
 import { useSettings } from './settings';
 
 export type Route =
@@ -35,6 +48,8 @@ export interface Work {
   progress: AnalyzeProgress | null;
   startedAt: number;
   error?: Failure;
+  /** Whether trying again goes on from where the analysis stopped. */
+  resumes?: boolean;
 }
 
 export interface ReportJob {
@@ -246,8 +261,27 @@ export async function removeAnalysis(id: string): Promise<void> {
   await refreshHistory();
 }
 
+/** Deletes every analysis, and what is kept of one that did not finish. */
+export async function removeAllAnalyses(): Promise<void> {
+  answers = null;
+  await clearHistory();
+  set({ current: null, unsaved: {} });
+  await refreshHistory();
+}
+
 let controller: AbortController | null = null;
 let lastRequest: AnalysisRequest | null = null;
+/** What the AI answered so far in an analysis that has not finished. Also in the browser's store, for after a reload. */
+let answers: Answers | null = null;
+let keeping: Promise<unknown> = Promise.resolve();
+
+/** Without the store, the copy in memory still serves until the page is closed. */
+function keepAnswers(change: () => Promise<void>): void {
+  keeping = keeping.then(change).catch(() => {});
+}
+
+/** Failures that say nothing about the answers received before them. */
+const PASSING: ReadonlySet<Failure['kind']> = new Set(['auth', 'rateLimit', 'network', 'overloaded', 'server', 'modelNotFound', 'badRequest']);
 
 export async function startAnalysis(request: AnalysisRequest): Promise<void> {
   // One at a time: a second one would take over the progress screen and the cancel button.
@@ -262,15 +296,21 @@ export async function startAnalysis(request: AnalysisRequest): Promise<void> {
   set({ work: { status: 'running', stage: 'read', progress: null, startedAt } });
   navigate({ name: 'working' });
 
+  let provider: ResumableProvider | null = null;
   try {
     if (!isConfigured(settings.ai)) throw new AiError('notConfigured', 'No AI provider is configured.');
-    const provider = createProvider(settings.ai);
+    // A store that does not answer must not hold up the analysis.
+    const noAnswers = new Promise<Answers>((resolve) => setTimeout(() => resolve({}), 2_000));
+    const kept = (answers ??= await Promise.race([loadAnswers().catch((): Answers => ({})), noAnswers]));
+    provider = resumable(createProvider(settings.ai), kept, () => keepAnswers(() => saveAnswers(kept)));
     const result = await analyze(
       provider,
       { sources: request.sources, userNotes: request.notes, language: settings.outputLanguage },
       (progress) => set({ work: { status: 'running', stage: progress.stage, progress, startedAt } }),
       controller.signal,
     );
+    answers = null;
+    keepAnswers(clearAnswers);
     set({ work: { status: 'running', stage: 'layout', progress: null, startedAt } });
     const analysis: Analysis = {
       id: newId(),
@@ -294,7 +334,11 @@ export async function startAnalysis(request: AnalysisRequest): Promise<void> {
       navigate({ name: 'home' });
       return;
     }
-    set({ work: { status: 'error', stage: get().work?.stage ?? 'read', progress: null, startedAt, error: toFailure(error) } });
+    const failure = toFailure(error);
+    // Trying again with the answer that could not be used would fail again.
+    if (!PASSING.has(failure.kind)) provider?.forgetLast();
+    const resumes = Object.keys(answers ?? {}).length > 0;
+    set({ work: { status: 'error', stage: get().work?.stage ?? 'read', progress: null, startedAt, error: failure, resumes } });
   } finally {
     controller = null;
   }

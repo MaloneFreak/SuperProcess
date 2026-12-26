@@ -3,7 +3,9 @@
  * model + sources → reports.
  */
 import type { SourceDocument } from '../core/import';
+import { applyChanges } from '../core/model/changes';
 import { normalizeModel, type Repair } from '../core/model/normalize';
+import { followingSteps, putBehind, type StepPair } from '../core/model/order';
 import { computeStats } from '../core/model/stats';
 import { isActivity, type ProcessModel } from '../core/model/types';
 import { validateModel, type RuleCode, type ValidationResult } from '../core/model/validate';
@@ -12,10 +14,12 @@ import { normalizeReport, type ReportContent } from '../core/report/types';
 import { estimateTokens, parseJsonLenient } from './json';
 import {
   EXTRACTION_PROMPT,
+  changesRequest,
   describeIssue,
   describeLooseEnd,
   extractionSystem,
   notesRequest,
+  orderRequest,
   repairPrompt,
   reportContext,
   reportPrompt,
@@ -24,7 +28,7 @@ import {
   sourcesBlock,
 } from './prompts';
 import { providerInfo } from './registry';
-import { PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
+import { CHANGES_SCHEMA, ORDER_SCHEMA, PART_REVIEW_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
 import { AiError, EMPTY_USAGE, addUsage, isAbort, type AiProvider, type Usage } from './types';
 
 export type AnalyzeStage = 'condense' | 'model' | 'check' | 'review' | 'repair';
@@ -35,7 +39,7 @@ export interface AnalyzeProgress {
   chars: number;
   /** Process steps seen in the answer so far. */
   nodes: number;
-  /** For `condense`: which part of how many is being read. */
+  /** For `condense`, and for `review` when it goes in parts: which part of how many is being read. */
   part?: number;
   parts?: number;
 }
@@ -77,6 +81,12 @@ const MAX_REVIEW_PROBLEMS = 10;
 const TOKENS_PER_RULE = 1_500;
 /** Points of the BPMN score a model may lose while it gets closer to the sources. */
 const REVIEW_ALLOWANCE = 15;
+/** Material worth sending as one part of a review, and the parts worth waiting for. */
+const MIN_PART_TOKENS = 700;
+const MAX_REVIEW_PARTS = 8;
+/** Problems solved in one go when only the changes are asked for, and the room those take. */
+const PROBLEMS_PER_CHANGE = 5;
+const CHANGE_TOKENS = 2_000;
 
 /** Problems worth a second pass by the model. */
 const REPAIRABLE: ReadonlySet<RuleCode> = new Set<RuleCode>([
@@ -172,8 +182,10 @@ async function fitSources(
         onProgress({ stage: 'condense', chars: 0, nodes: 0, part: done + 1, parts: total });
         const maxWords = Math.max(20, Math.round(estimateTokens(text) * share * WORDS_PER_TOKEN));
         const request = notesRequest({ source, part: i + 1, parts: parts.length, text, maxWords, again: pass > 1 });
-        const result = await provider.chat({ system: request.system, context: '', prompt: request.prompt, signal });
+        const ask = () => provider.chat({ system: request.system, context: '', prompt: request.prompt, signal });
+        let result = await ask();
         // Half a page of notes looks like a whole one: without this, the rest of the part would vanish.
+        if (result.interrupted) result = await ask();
         if (result.interrupted) throw new AiError('network', 'The connection ended before the notes were complete.');
         notes.push(result.text.trim());
         usage = addUsage(usage, result.usage);
@@ -201,12 +213,23 @@ function bare(text: string): string {
     .trim();
 }
 
+/** The list a review returned, as far as it can be read. */
+function readRules(text: string): { rules: unknown[]; whole: boolean } {
+  try {
+    const { value, truncated } = parseJsonLenient(text);
+    const rules = (value as { rules?: unknown } | null)?.rules;
+    return { rules: Array.isArray(rules) ? rules : [], whole: !truncated };
+  } catch {
+    return { rules: [], whole: false };
+  }
+}
+
 /**
  * The rules a review found broken, worded for the repair prompt. Small models also
  * report problems that are not there; one without words from the material to
  * show for it is dropped before it can spoil a good model.
  */
-function reviewProblems(list: unknown[], material: string): string[] {
+function reviewProblems(list: unknown[], material: string, inParts: boolean): string[] {
   const said = bare(material);
   // Sentence by sentence, because a quote often joins a question and its answer;
   // half of it has to be literal, because small models smooth the rest.
@@ -221,8 +244,10 @@ function reviewProblems(list: unknown[], material: string): string[] {
         const field = (entry as Record<string, unknown> | null)?.[key];
         return typeof field === 'string' ? field.replace(/\s+/g, ' ').trim() : '';
       };
-      const faithful = (entry as Record<string, unknown> | null)?.faithful;
+      const { faithful, verdict } = (entry ?? {}) as Record<string, unknown>;
       if (faithful === true || faithful === 'true' || !text('problem') || !isQuoted(text('quote'))) return '';
+      // Seen from one part of the material, a rule that was changed later looks like a mistake in the model.
+      if (inParts && verdict !== 'missing') return '';
       // What somebody took back later must not find its way into the model.
       const correction = text('correctedBy');
       const corrected = isQuoted(correction) && bare(correction) !== bare(text('quote'));
@@ -232,6 +257,115 @@ function reviewProblems(list: unknown[], material: string): string[] {
     })
     .filter(Boolean)
     .slice(0, MAX_REVIEW_PROBLEMS);
+}
+
+/**
+ * The material in parts that fit `room`. Diagrams stay out: they state no rules
+ * beyond the steps they show, and half of one says nothing.
+ */
+function materialParts(sources: SourceDocument[], userNotes: string, room: number): string[] {
+  const texts = sources.filter((source) => source.kind !== 'diagram');
+  if (userNotes.trim()) texts.push({ name: 'user notes', kind: 'transcript', format: 'Text', text: userNotes });
+  const parts: string[] = [];
+  let current: SourceDocument[] = [];
+  for (const source of texts) {
+    const frame = estimateTokens(sourcesBlock([{ ...source, text: '' }], ''));
+    for (const text of splitText(source.text, Math.floor((room - frame) * 3.1))) {
+      const piece = { ...source, text };
+      if (current.length > 0 && estimateTokens(sourcesBlock([...current, piece], '')) > room) {
+        parts.push(sourcesBlock(current, ''));
+        current = [];
+      }
+      current.push(piece);
+    }
+  }
+  if (current.length > 0) parts.push(sourcesBlock(current, ''));
+  return parts;
+}
+
+/**
+ * Compares the model with what was said and returns what is wrong or missing:
+ * the BPMN check cannot tell a tidy model from a true one. Material that does
+ * not fit beside the model is compared part by part, in its original words if
+ * possible, because what the notes lost on the way is what the model lacks.
+ */
+async function review(
+  provider: AiProvider,
+  input: AnalyzeInput,
+  condensed: SourceDocument[],
+  model: ProcessModel,
+  { signal, onProgress, onUsage }: { signal?: AbortSignal; onProgress: (progress: AnalyzeProgress) => void; onUsage: (usage: Usage) => void },
+): Promise<string[]> {
+  /** Tokens left beside the model, for the material and the answer. */
+  const roomBeside = (inParts: boolean, answerTokens: number): number => {
+    const { system, context, prompt } = reviewRequest(model, '', inParts);
+    return materialBudget(provider, system + context + prompt, answerTokens);
+  };
+  let parts = [sourcesBlock(input.sources, input.userNotes)];
+  const split = estimateTokens(parts[0]) > roomBeside(false, REVIEW_TOKENS);
+  if (split) {
+    const free = roomBeside(true, 0);
+    const room = free - Math.min(REVIEW_TOKENS, Math.floor(free * ANSWER_SHARE));
+    if (room < MIN_PART_TOKENS) return [];
+    parts = [input.sources, condensed].map((sources) => materialParts(sources, input.userNotes, room)).find((list) => list.length <= MAX_REVIEW_PARTS) ?? [];
+  }
+  const inParts = parts.length > 1;
+
+  const problems: string[] = [];
+  for (const [i, material] of parts.entries()) {
+    const request = reviewRequest(model, material, inParts, split);
+    const progress = { stage: 'review', nodes: model.nodes.length, ...(inParts ? { part: i + 1, parts: parts.length } : {}) } as const;
+    onProgress({ ...progress, chars: 0 });
+    let rules: unknown[] = [];
+    try {
+      // Small models sometimes stop after the first rule or two, and connections
+      // end halfway; a second go usually does the whole job.
+      const expected = inParts ? 1 : estimateTokens(material) / TOKENS_PER_RULE;
+      let whole = false;
+      for (let round = 0; round < 2 && !(whole && rules.length >= expected); round++) {
+        const result = await provider.chat({
+          ...request,
+          schema: inParts ? PART_REVIEW_SCHEMA : REVIEW_SCHEMA,
+          schemaName: 'model_review',
+          signal,
+          onText: (text) => onProgress({ ...progress, chars: text.length }),
+        });
+        onUsage(result.usage);
+        const found = readRules(result.text);
+        whole = found.whole;
+        if (found.rules.length >= rules.length) rules = found.rules;
+      }
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      // The model stands without its review.
+    }
+    problems.push(...reviewProblems(rules, material, inParts));
+  }
+  return problems;
+}
+
+/**
+ * Steps that are done before somebody has allowed them. The AI is only asked
+ * what the steps mean, in a request small enough for any context window, and
+ * asked again about the ones it names: to move a step that was right does more
+ * harm than to leave one that is wrong.
+ */
+async function stepsTooEarly(provider: AiProvider, model: ProcessModel, signal: AbortSignal | undefined, onUsage: (usage: Usage) => void): Promise<StepPair[]> {
+  let pairs = followingSteps(model);
+  for (let round = 0; round < 2 && pairs.length > 0; round++) {
+    const result = await provider.chat({ ...orderRequest(model, pairs), context: '', schema: ORDER_SCHEMA, schemaName: 'step_order', signal });
+    onUsage(result.usage);
+    const { approvals } = (parseJsonLenient(result.text).value ?? {}) as { approvals?: unknown };
+    const listed = (Array.isArray(approvals) ? approvals : [])
+      .map((entry) => (entry ?? {}) as Record<string, unknown>)
+      .map(({ line, tooEarly }) => ({ pair: pairs[Number(line) - 1], tooEarly: tooEarly === true || tooEarly === 'true' }))
+      .filter(({ pair }) => pair !== undefined);
+    // An approval that is itself followed by what it allows is where it belongs.
+    const approving = new Set(listed.map(({ pair }) => pair.next));
+    const wrong = new Set(listed.filter(({ pair, tooEarly }) => tooEarly && !approving.has(pair.step)).map(({ pair }) => pair));
+    pairs = pairs.filter((pair) => wrong.has(pair));
+  }
+  return pairs;
 }
 
 /**
@@ -300,7 +434,7 @@ export async function analyze(
     usage = addUsage(usage, result.usage);
     const parsed = parseJsonLenient(result.text);
     const normalized = normalizeModel(parsed.value);
-    return { ...normalized, truncated: parsed.truncated, aiModel: result.model };
+    return { ...normalized, truncated: parsed.truncated, aiModel: result.model, tokens: estimateTokens(result.text) };
   };
 
   let best = await twice(async () => {
@@ -318,62 +452,99 @@ export async function analyze(
   if (best.truncated) {
     structural.unshift('The previous answer was cut off before it was complete. Make sure every path reaches an end event.');
   }
-  // The BPMN check cannot tell a tidy model from a true one; the AI compares it with the sources.
-  const review = reviewRequest(best.model);
-  const content: string[] = [];
-  // A diagram on its own states no rules beyond the steps it shows.
-  const spoken = input.userNotes.trim() !== '' || fitted.sources.some((source) => source.kind !== 'diagram');
-  if (spoken && estimateTokens(context) <= materialBudget(provider, review.system + review.prompt, REVIEW_TOKENS)) {
-    onProgress({ stage: 'review', chars: 0, nodes: best.model.nodes.length });
-    let rules: unknown[] = [];
+  // A diagram on its own states no rules beyond the steps it shows, in the order its author wants.
+  const spoken = input.userNotes.trim() !== '' || input.sources.some((source) => source.kind !== 'diagram');
+  const content = !spoken ? [] : await review(provider, input, fitted.sources, best.model, {
+    signal,
+    onProgress,
+    onUsage: (used) => (usage = addUsage(usage, used)),
+  });
+  const listed = [...new Set([...structural.slice(0, 25), ...content])];
+
+  // Missing cases that were added bring a few more things to remark on.
+  const lowest = quality(best, validation) - (content.length > 0 ? REVIEW_ALLOWANCE : 0);
+  const accept = (candidate: typeof best, floor: number): void => {
+    const checked = validateModel(candidate.model);
+    const better =
+      checked.counts.error < validation.counts.error ||
+      (checked.counts.error === validation.counts.error && quality(candidate, checked) >= floor);
+    // Never trade a complete model for a smaller one that merely validates.
+    const complete = countSteps(candidate.model) > 0 && countSteps(candidate.model) >= countSteps(best.model) * 0.7;
+    if (!better || !complete) return;
+    best = { ...candidate, repairs: [...best.repairs.filter((repair) => stillApplies(repair, candidate.model)), ...candidate.repairs] };
+    validation = checked;
+  };
+  /** The first model is usable; a failed second pass must not lose it. */
+  const attempt = async (improve: () => Promise<typeof best>, floor = lowest): Promise<void> => {
     try {
-      // Small models sometimes stop after the first rule or two; a second go usually does the whole job.
-      const expected = estimateTokens(context) / TOKENS_PER_RULE;
-      for (let round = 0; round < 2 && (round === 0 || rules.length < expected); round++) {
-        const result = await provider.chat({
-          system: review.system,
-          context,
-          prompt: review.prompt,
-          schema: REVIEW_SCHEMA,
-          schemaName: 'model_review',
-          signal,
-          onText: (text) => onProgress({ stage: 'review', chars: text.length, nodes: best.model.nodes.length }),
-        });
-        usage = addUsage(usage, result.usage);
-        const found = (parseJsonLenient(result.text).value as { rules?: unknown } | null)?.rules;
-        if (Array.isArray(found) && found.length > rules.length) rules = found;
-      }
+      accept(await improve(), floor);
     } catch (error) {
       if (isAbort(error)) throw error;
-      // The model stands without its review.
     }
-    content.push(...reviewProblems(rules, context));
-  }
-  const listed = [...new Set([...structural.slice(0, 25), ...content])];
+  };
+
   // The model to repair takes room too. When it does not fit beside the
   // sources, it is repaired without them; a server would cut the request silently.
-  const attempt = [true, false]
+  // The answer has to hold all of the model again, and what was missing.
+  const rewritten = best.tokens * 1.15;
+  const rewrite = [true, false]
     .map((withSources) => ({ prompt: repairPrompt(best.model, listed, withSources), context: withSources ? context : '' }))
-    .find((request) => estimateTokens(request.context) <= materialBudget(provider, system + request.prompt));
-  if (listed.length > 0 && attempt) {
+    .find(
+      (request) =>
+        estimateTokens(request.context) <= materialBudget(provider, system + request.prompt) &&
+        estimateTokens(system + request.prompt + request.context) + MARGIN_TOKENS + rewritten <= provider.config.contextTokens,
+    );
+  if (listed.length > 0 && rewrite) {
+    await attempt(() => run('repair', rewrite.prompt, rewrite.context));
+  } else {
+    // No room to write the model a second time: only what changes, a few problems at a time.
+    const change = async (problems: string[], floor?: number): Promise<void> => {
+      const request = changesRequest(best.model, problems);
+      if (materialBudget(provider, request.system + request.prompt, CHANGE_TOKENS) < 0) return;
+      const progress = { stage: 'repair', nodes: best.model.nodes.length } as const;
+      onProgress({ ...progress, chars: 0 });
+      await attempt(async () => {
+        const answer = await twice(async () => {
+          const result = await provider.chat({
+            ...request,
+            context: '',
+            schema: CHANGES_SCHEMA,
+            schemaName: 'model_changes',
+            signal,
+            onText: (text) => onProgress({ ...progress, chars: text.length }),
+          });
+          usage = addUsage(usage, result.usage);
+          // Half of the changes would leave a model with loose ends.
+          const parsed = parseJsonLenient(result.text);
+          if (parsed.truncated) throw new AiError('invalidOutput', 'The list of changes is not complete.');
+          return { changes: parsed.value, aiModel: result.model };
+        });
+        return { ...normalizeModel(applyChanges(best.model, answer.changes)), truncated: best.truncated, aiModel: answer.aiModel, tokens: best.tokens };
+      }, floor);
+    };
+    for (let i = 0; i < listed.length; i += PROBLEMS_PER_CHANGE) await change(listed.slice(i, i + PROBLEMS_PER_CHANGE));
+    // Steps put in one by one do not always join up; what is loose now gets one more go.
+    const loose = validation.issues.filter((issue) => REPAIRABLE.has(issue.code)).map(describeIssue);
+    if (content.length > 0 && loose.length > 0) await change(loose.slice(0, PROBLEMS_PER_CHANGE * 2), quality(best, validation));
+  }
+
+  // Which step needs which approval is easily got wrong, also with all the sources at hand.
+  if (spoken) {
     try {
-      const repaired = await run('repair', attempt.prompt, attempt.context);
-      const repairedValidation = validateModel(repaired.model);
-      // Missing cases that were added bring a few more things to remark on.
-      const allowance = content.length > 0 ? REVIEW_ALLOWANCE : 0;
-      const better =
-        repairedValidation.counts.error < validation.counts.error ||
-        (repairedValidation.counts.error === validation.counts.error &&
-          quality(repaired, repairedValidation) >= quality(best, validation) - allowance);
-      // Never trade a complete model for a smaller one that merely validates.
-      const complete = countSteps(repaired.model) > 0 && countSteps(repaired.model) >= countSteps(best.model) * 0.7;
-      if (better && complete) {
-        best = { ...repaired, repairs: [...best.repairs.filter((repair) => stillApplies(repair, repaired.model)), ...repaired.repairs] };
-        validation = repairedValidation;
+      const name = (id: string): string => best.model.nodes.find((node) => node.id === id)?.name || id;
+      for (const pair of await stepsTooEarly(provider, best.model, signal, (used) => (usage = addUsage(usage, used)))) {
+        const moved = putBehind(best.model, pair);
+        if (!moved) continue;
+        const { model, repairs } = normalizeModel(moved);
+        const checked = validateModel(model);
+        if (checked.counts.error > validation.counts.error || model.nodes.length < best.model.nodes.length) continue;
+        const note: Repair = { code: 'approvalFirst', params: { step: name(pair.step), next: name(pair.next) } };
+        best = { ...best, model, repairs: [...best.repairs, note, ...repairs] };
+        validation = checked;
       }
     } catch (error) {
       if (isAbort(error)) throw error;
-      // The first model is usable; a failed second pass must not lose it.
+      // The order stays as the model has it.
     }
   }
 

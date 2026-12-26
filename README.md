@@ -73,7 +73,11 @@ A starting point by available memory (any model in your Ollama library can be us
 | 16 GB | `qwen3:8b`, `gemma3:12b`, `qwen3:14b` |
 | 24–32 GB | `gpt-oss:20b`, `gemma3:27b`, `qwen3:32b` |
 
-Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part, for the map as well as for the reports; nothing is cut silently. Use a context window of 16,384 tokens or more when your computer can take it: with 8,192 a long meeting leaves no room to compare the map with it.
+Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part, for the map as well as for the reports; nothing is cut silently. Use a context window of 16,384 tokens or more when your computer can take it: with 8,192 the map of a long meeting is compared with it part by part, which takes longer and finds the rules that are missing, but not every rule that is wrong. An approval drawn after the step it allows, such as a payment, is looked for in a check of its own and moved in front of that step, whatever the window.
+
+The answers of the AI are kept on your computer until the analysis is finished, and can be used for up to a day; older ones are deleted the next time the app is opened. If it fails or the page is reloaded, starting it again with the same material and settings goes on from where it stopped.
+
+> Short of memory for a bigger window? Ollama can store the context in about half the space, with a very small loss of precision: set the environment variables `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` and restart it ([Ollama FAQ](https://docs.ollama.com/faq)). The model itself takes as much memory as before.
 
 > Using the web app with Ollama? Ollama only answers sites it trusts. Set the environment variable `OLLAMA_ORIGINS` to the address of the site (for example `https://malonefreak.github.io`) and restart Ollama. The desktop app does not need this.
 

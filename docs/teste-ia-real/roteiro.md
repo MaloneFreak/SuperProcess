@@ -39,7 +39,7 @@ Adicione `reuniao-longa.txt` e analise duas vezes, mudando só a **Janela de con
 - [ ] A terminou. Tempo: ______ Etapas: ______
 - [ ] B terminou. Tempo: ______ Etapas: ______
 
-Depois do mapa, o app mostra "Conferindo o mapa com o material" (só quando a janela comporta) e, se achar diferenças, "Refinando o modelo". Cada uma dessas etapas é mais um pedido à IA e soma tempo.
+Depois do mapa, o app mostra "Conferindo o mapa com o material" (em partes quando a reunião não cabe de uma vez) e, se achar diferenças, "Refinando o modelo". Cada uma dessas etapas é mais um pedido à IA e soma tempo.
 
 Se a rodada B travar o computador, cancele e anote. Em qualquer rodada, anote também se a contagem ficou parada por vários minutos sem sinal de vida.
 

@@ -1,6 +1,6 @@
 /** Finished work is kept when the browser, the page or a stored record fails. */
 import { expect, test, type Page } from '@playwright/test';
-import { isReview, mockAnthropic, setUpWithClaude, setUpWithoutAi } from './helpers';
+import { MODEL, isCheck, mockAnthropic, setUpWithClaude, setUpWithoutAi } from './helpers';
 
 async function analyzeSample(page: Page): Promise<void> {
   await page.getByTestId('use-sample').click();
@@ -35,7 +35,7 @@ test('an analysis the browser cannot store is shown and can be stored later', as
   await page.reload();
   await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment');
   // Storing it again did not ask the AI again.
-  expect(requests.filter((r) => !isReview(r.body))).toHaveLength(1);
+  expect(requests.filter((r) => !isCheck(r.body))).toHaveLength(1);
 });
 
 test('reloading while reports are written warns first and keeps the requests', async ({ page }) => {
@@ -120,3 +120,46 @@ for (const [damage, record] of [
     await expect(page.getByTestId('analysis-title')).toBeVisible();
   });
 }
+
+test('an analysis that failed goes on from where it stopped, also after a reload', async ({ page }) => {
+  // A local AI that takes the notes of a long meeting and fails to make the map of them, once.
+  let failures = 1;
+  const asked = { notes: 0, maps: 0 };
+  await page.route('http://localhost:11434/**', async (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    const answer = (body: object, status = 200) => route.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(body) });
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url.endsWith('/api/version')) return answer({ version: '0.12.6' });
+    if (url.endsWith('/api/tags')) return answer({ models: [{ name: 'gemma3:4b', size: 3_300_000_000 }] });
+    const { format, messages } = JSON.parse(route.request().postData() ?? '{}') as { format?: object; messages: { content: string }[] };
+    const isMap = messages[0].content.startsWith('You are a senior business process analyst');
+    if (!format) asked.notes++;
+    else if (isMap) asked.maps++;
+    if (isMap && failures-- > 0) return answer({ error: 'out of memory' }, 400);
+    return answer({ model: 'gemma3:4b', message: { content: format ? MODEL : 'Ana checks the order.' }, done: true, done_reason: 'stop' });
+  });
+  await page.goto('/');
+  await page.getByTestId('setup-next').click();
+  await page.getByRole('button', { name: /Local AI/ }).click();
+  await expect(page.getByText('gemma3:4b', { exact: true }).first()).toBeVisible();
+  await page.getByTestId('setup-next').click();
+  await page.getByTestId('setup-start').click();
+
+  const analyzeMeeting = async (): Promise<void> => {
+    const text = Array.from({ length: 900 }, (_, i) => `Ana: line ${i}, we check the invoice against the order and file it.`).join('\n');
+    await page.getByTestId('file-input').setInputFiles([{ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(text) }]);
+    await page.getByTestId('analyze').click();
+  };
+  await analyzeMeeting();
+  await expect(page.getByTestId('work-error')).toContainText('out of memory');
+  await expect(page.getByTestId('work-resumes')).toContainText('goes on from where it stopped');
+  const { notes } = asked;
+  expect(notes).toBeGreaterThan(1);
+
+  await page.goto('/');
+  await page.reload();
+  await analyzeMeeting();
+  await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment', { timeout: 20_000 });
+  expect(asked).toEqual({ notes, maps: 2 });
+});

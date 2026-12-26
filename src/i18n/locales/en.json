@@ -159,7 +159,8 @@
     "found_one": "{{count}} step found so far",
     "found_other": "{{count}} steps found so far",
     "hint": "Cloud models usually need less than a minute. Local models can take several minutes.",
-    "errorTitle": "The analysis did not finish"
+    "errorTitle": "The analysis did not finish",
+    "resumes": "What was done so far is kept on this computer: when you try again, the analysis goes on from where it stopped."
   },
   "error": {
     "auth": "The AI provider rejected the API key. Check it in Settings.",
@@ -308,6 +309,7 @@
     "emptyLaneRemoved": "Removed the empty lane “{{name}}”.",
     "messageFlowDropped": "Removed an invalid message flow ({{from}} → {{to}}).",
     "messageFlowReversed": "Reversed a message flow: it now goes from “{{from}}” to “{{to}}”.",
+    "approvalFirst": "“{{next}}” now comes before “{{step}}”, which needs that approval.",
     "externalRemoved": "Removed external party “{{name}}”, which exchanged no messages."
   },
   "reports": {

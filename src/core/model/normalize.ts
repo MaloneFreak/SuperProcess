@@ -45,6 +45,8 @@ export interface Repair {
     | 'emptyLaneRemoved'
     | 'messageFlowDropped'
     | 'messageFlowReversed'
+    /** Work that was done before its approval; made by the analysis, not by the normaliser. */
+    | 'approvalFirst'
     | 'externalRemoved';
   params: Record<string, string>;
 }

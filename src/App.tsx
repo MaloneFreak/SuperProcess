@@ -7,6 +7,7 @@ import { ResultPage } from './ui/pages/Result';
 import { SettingsPage } from './ui/pages/SettingsPage';
 import { SetupPage } from './ui/pages/Setup';
 import { WorkingPage } from './ui/pages/Working';
+import { loadAnswers } from './state/history';
 import { hasWorkAtRisk, navigate, parseRoute, refreshHistory, useSession } from './state/session';
 import { isDark, useSettings } from './state/settings';
 import { cx } from './lib/util';
@@ -40,6 +41,8 @@ export function App(): ReactNode {
     const onHash = (): void => useSession.setState({ route: parseRoute(location.hash) });
     addEventListener('hashchange', onHash);
     void refreshHistory();
+    // Deletes what is left of an analysis that was given up more than a day ago.
+    loadAnswers().catch(() => {});
     return () => removeEventListener('hashchange', onHash);
   }, []);
 

@@ -6,8 +6,9 @@ import { OllamaProvider, detectOllama } from '../src/ai/providers/ollama';
 import { OpenAiCompatibleProvider } from '../src/ai/providers/openaiCompatible';
 import { createProvider, defaultConfig, isConfigured, providerInfo, suggestModel } from '../src/ai/registry';
 import { endsRepeating, repetitionWatch } from '../src/ai/repetition';
+import { resumable, type Answers } from '../src/ai/resume';
 import { PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA, describeSchema } from '../src/ai/schemas';
-import { AiError, type AiProvider, type ChatRequest, type ChatResult, type ProviderConfig } from '../src/ai/types';
+import { AiError, isAbort, type AiProvider, type ChatRequest, type ChatResult, type ProviderConfig } from '../src/ai/types';
 import { normalizeModel } from '../src/core/model/normalize';
 import type { SourceDocument } from '../src/core/import';
 import { purchaseRaw } from './fixtures/models';
@@ -544,6 +545,10 @@ function scripted(answers: Script, overrides: Partial<ProviderConfig> = {}): AiP
     config: { ...defaultConfig('anthropic'), apiKey: 'k', ...overrides },
     requests,
     async chat(req): Promise<ChatResult> {
+      // The last look at the order of the steps finds nothing, unless a test is about it.
+      if (req.schemaName === 'step_order' && typeof answers !== 'function') {
+        return { text: '{"approvals":[]}', model: 'fake-model', usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } };
+      }
       requests.push(req);
       const answer = typeof answers === 'function' ? answers(req) : answers[requests.length - 1];
       if (answer === undefined) throw new Error('unexpected request');
@@ -651,6 +656,11 @@ describe('analyze', () => {
     const failing = scripted([goodModel, JSON.stringify({ rules: [rule] }), new AiError('server', 'boom'), goodModel]);
     await analyze(failing, { sources: [long], userNotes: '', language: 'auto' });
     expect(failing.requests[3].prompt).toContain('Request missing.');
+
+    // An answer that ends in the middle is asked for again, however short the meeting.
+    const cut = scripted([goodModel, faithful.slice(0, 60), JSON.stringify({ rules: [rule] }), goodModel]);
+    await analyze(cut, { sources: [transcript], userNotes: '', language: 'auto' });
+    expect(cut.requests[3].prompt).toContain('Request missing.');
   });
 
   it('does without the comparison when it fails or there is nothing said to compare with', async () => {
@@ -760,9 +770,10 @@ describe('analyze', () => {
     const result = await analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' });
     expect(result.model.name).toBe('Purchase request approval');
     expect(result.sources[0].format).toBe('WebVTT (notes)');
-    // Every request leaves room for its answer.
+    // Every request leaves room for its answer; the list of rules in one part is a short one.
     for (const req of provider.requests) {
-      expect(estimateTokens(req.system + req.context + req.prompt)).toBeLessThan(contextTokens * 0.65);
+      const share = req.schemaName === 'model_review' ? 0.8 : 0.65;
+      expect(estimateTokens(req.system + req.context + req.prompt)).toBeLessThan(contextTokens * share);
     }
   });
 
@@ -779,7 +790,67 @@ describe('analyze', () => {
     const chat = provider.chat.bind(provider);
     provider.chat = async (req) => ({ ...(await chat(req)), interrupted: true });
     await expect(analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' })).rejects.toMatchObject({ kind: 'network' });
-    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests, 'asked once more before giving up').toHaveLength(2);
+  });
+
+  describe('with a window too small for the material and the model together', () => {
+    const line = (i: number): string => `[00:${String(i).padStart(2, '0')}] Ana: We check line ${i} of the invoice against the order and file it.`;
+    const said = [...Array.from({ length: 99 }, (_, i) => line(i)), 'Rui: Damaged goods go back to the supplier.', ...Array.from({ length: 99 }, (_, i) => line(i + 99)), 'Rui: Up to 500 I decide.'].join('\n');
+    const source: SourceDocument = { ...transcript, text: said };
+    const rule = { correctedBy: '', path: '', problem: '', fix: '' };
+    const missing = { ...rule, quote: 'Damaged goods go back to the supplier.', verdict: 'missing', problem: 'No return of damaged goods.', fix: 'Add a gateway.' };
+    // The limit was changed in a part this one does not show.
+    const different = { ...rule, quote: 'Up to 500 I decide.', verdict: 'different', problem: 'The limit is 5,000.', fix: 'Set it to 500.' };
+    const wordy = { ...purchaseRaw, nodes: purchaseRaw.nodes.map((node) => ({ ...node, description: 'What happens here, told at length. '.repeat(14).trim() })) };
+    const last = purchaseRaw.flows.find((flow) => flow.to === 'e2')!;
+    const changes = {
+      lanes: [],
+      nodes: [
+        { id: 'g9', type: 'exclusiveGateway', name: 'Goods damaged?', lane: 'proc', eventKind: 'none', attachedTo: '', description: '' },
+        { id: 't99', type: 'manualTask', name: 'Return goods to supplier', lane: 'proc', eventKind: 'none', attachedTo: '', description: '' },
+      ],
+      removeNodes: [],
+      flows: [
+        { from: last.from, to: 'g9', label: '' },
+        { from: 'g9', to: 't99', label: 'Yes' },
+        { from: 'g9', to: last.to, label: 'No' },
+        { from: 't99', to: last.to, label: '' },
+      ],
+      removeFlows: [{ from: last.from, to: last.to }],
+    };
+    const small = (answers: Script) => scripted(answers, { provider: 'ollama', contextTokens: 8_192 });
+    const answer = (req: ChatRequest, list: unknown): string => {
+      if (!req.schema) return req.prompt.slice(req.prompt.indexOf('>\n') + 2, req.prompt.indexOf('\n</transcript>')).slice(0, 900);
+      if (req.schemaName === 'process_model') return JSON.stringify(wordy);
+      if (req.schemaName === 'model_changes') return JSON.stringify(list);
+      return JSON.stringify({ rules: [missing, different].filter((entry) => req.context.includes(entry.quote)) });
+    };
+
+    it('compares part by part with what was said, and asks for the changes alone', async () => {
+      const provider = small((req) => answer(req, changes));
+      const seen: string[] = [];
+      const result = await analyze(provider, { sources: [source], userNotes: 'Mind the audit.', language: 'auto' }, (progress) => {
+        if (progress.stage === 'review' && progress.chars === 0) seen.push(`${progress.part}/${progress.parts}`);
+      });
+      const reviews = provider.requests.filter((req) => req.schemaName === 'model_review');
+      expect(reviews.length).toBeGreaterThan(1);
+      expect(seen).toContain(`${seen.length}/${seen.length}`);
+      // Every word is compared, in the original and not in the notes made of it.
+      for (const part of [...said.split('\n'), 'Mind the audit.']) expect(reviews.some((req) => req.context.includes(part)), part).toBe(true);
+      const fixes = provider.requests.filter((req) => req.schemaName === 'model_changes');
+      expect(fixes).toHaveLength(1);
+      expect(fixes[0].prompt).toContain('No return of damaged goods.');
+      expect(fixes[0].prompt).not.toContain('The limit is 5,000.');
+      expect(result.model.nodes.map((node) => node.name)).toEqual(expect.arrayContaining([...purchaseRaw.nodes.map((node) => node.name), 'Return goods to supplier']));
+      expect(result.validation.counts.error).toBe(0);
+    });
+
+    it('asks again for changes that were cut off, and keeps the first model when they stay so', async () => {
+      const provider = small((req) => (req.schemaName === 'model_changes' ? JSON.stringify(changes).slice(0, 300) : answer(req, null)));
+      const result = await analyze(provider, { sources: [source], userNotes: '', language: 'auto' });
+      expect(provider.requests.filter((req) => req.schemaName === 'model_changes')).toHaveLength(2);
+      expect(result.model).toEqual(normalizeModel(wordy).model);
+    });
   });
 
   it('repairs from the model alone when the sources no longer fit beside it', async () => {
@@ -794,11 +865,122 @@ describe('analyze', () => {
     expect(result.model.name).toBe('Purchase request approval');
   });
 
+  describe('when work is done before its approval', () => {
+    const paidFirst = JSON.stringify({
+      name: 'Refund',
+      lanes: [{ id: 'l', name: 'Finance' }],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Refund due', lane: 'l' },
+        { id: 'p', type: 'userTask', name: 'Pay refund', lane: 'l' },
+        { id: 'g', type: 'exclusiveGateway', name: 'Above 800?', lane: 'l' },
+        { id: 'a', type: 'userTask', name: 'Approve refund', lane: 'l' },
+        { id: 't', type: 'sendTask', name: 'Tell customer', lane: 'l' },
+        { id: 'e', type: 'endEvent', name: 'Refund paid', lane: 'l' },
+      ],
+      flows: [
+        { from: 's', to: 'p' },
+        { from: 'p', to: 'g' },
+        { from: 'g', to: 'a', label: 'Yes' },
+        { from: 'g', to: 't', label: 'No' },
+        { from: 'a', to: 't' },
+        { from: 't', to: 'e' },
+      ],
+    });
+    /** Answers the question about the order with `named`: the lines with these steps, all of them too early. */
+    const asked = (...named: string[][]) => {
+      let round = 0;
+      return scripted((req) => {
+        if (req.schemaName === 'model_review') return faithful;
+        if (req.schemaName !== 'step_order') return paidFirst;
+        const lines = named[round++] ?? [];
+        const approvals = req.prompt.split('\n').flatMap((text, i) => (lines.some((line) => text.endsWith(line)) ? [{ line: i + 1, allows: '', firstStep: '', tooEarly: true }] : []));
+        return JSON.stringify({ approvals });
+      });
+    };
+    const run = (provider: AiProvider) => analyze(provider, { sources: [transcript], userNotes: '', language: 'auto' });
+    const next = (model: { flows: { from: string; to: string }[] }, id: string): string[] => model.flows.filter((flow) => flow.from === id).map((flow) => flow.to);
+
+    it('puts the approval first and says so', async () => {
+      const provider = asked(['Pay refund → Approve refund'], ['Pay refund → Approve refund']);
+      const { model, repairs, validation } = await run(provider);
+      expect([next(model, 's'), next(model, 'g'), next(model, 'a'), next(model, 'p')]).toEqual([['g'], ['a', 'p'], ['p'], ['t']]);
+      expect(repairs).toContainEqual({ code: 'approvalFirst', params: { step: 'Pay refund', next: 'Approve refund' } });
+      expect(validation.counts.error).toBe(0);
+      expect(provider.requests.filter((req) => req.schemaName === 'step_order')).toHaveLength(2);
+    });
+
+    it.each([
+      ['the AI does not say so twice', [['Pay refund → Approve refund'], []]],
+      ['the approval was the first of the two', [['Pay refund → Approve refund', 'Approve refund → Tell customer'], ['Approve refund → Tell customer']]],
+      ['nothing is named', [[]]],
+    ])('changes nothing else when %s', async (_, named) => {
+      const { model, repairs } = await run(asked(...named));
+      expect(next(model, 'a')).toEqual(['t']);
+      if (named[1]?.length !== 1) expect(next(model, 's')).toEqual(['p']);
+      expect(repairs.filter((repair) => repair.code === 'approvalFirst' && repair.params.step === 'Approve refund')).toEqual([]);
+    });
+
+    it('keeps the order of a diagram, and of any model when the question cannot be answered', async () => {
+      const diagram = asked(['Pay refund → Approve refund']);
+      await analyze(diagram, { sources: [{ ...transcript, kind: 'diagram' }], userNotes: '', language: 'auto' });
+      expect(diagram.requests.map((req) => req.schemaName)).toEqual(['process_model']);
+      const failing = scripted((req) => (req.schemaName === 'step_order' ? new AiError('server', 'boom') : req.schemaName === 'model_review' ? faithful : paidFirst));
+      expect(next((await run(failing)).model, 's')).toEqual(['p']);
+    });
+  });
+
   it('refuses rather than truncating a diagram that cannot fit', async () => {
     const huge: SourceDocument = { name: 'map.vsdx', kind: 'diagram', format: 'Visio', text: 'x'.repeat(200_000) };
     await expect(
       analyze(scripted([goodModel], { contextTokens: 16_000 }), { sources: [huge], userNotes: '', language: 'auto' }),
     ).rejects.toMatchObject({ kind: 'tooLong' });
+  });
+});
+
+describe('answers kept until the analysis is complete', () => {
+  const ask = (provider: AiProvider, prompt: string) => provider.chat({ system: 's', context: '', prompt }).then((result) => result.text);
+
+  it('are given again, in their order and once each', async () => {
+    const answers: Answers = {};
+    let changes = 0;
+    let n = 0;
+    const ai = scripted(() => `answer ${++n}`);
+    const first = resumable(ai, answers, () => changes++);
+    expect([await ask(first, 'a'), await ask(first, 'a'), await ask(first, 'b')]).toEqual(['answer 1', 'answer 2', 'answer 3']);
+    expect(changes).toBe(3);
+
+    const again = resumable(ai, answers, () => changes++);
+    const seen: string[] = [];
+    const replayed = await again.chat({ system: 's', context: '', prompt: 'a', onText: (text) => seen.push(text) });
+    expect(replayed).toEqual({ text: 'answer 1', model: 'fake-model', usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } });
+    expect(seen).toEqual(['answer 1']);
+    // Asking once more than last time reaches the AI, and so does another model.
+    expect([await ask(again, 'a'), await ask(again, 'a')]).toEqual(['answer 2', 'answer 4']);
+    const other = scripted(() => 'other', { model: 'another' });
+    expect(await ask(resumable(other, answers, () => {}), 'a')).toBe('other');
+  });
+
+  it('leave out what broke off, and what turned out to be of no use', async () => {
+    const answers: Answers = {};
+    const broken = scripted(() => 'half');
+    const chat = broken.chat.bind(broken);
+    broken.chat = async (req) => ({ ...(await chat(req)), interrupted: true });
+    await ask(resumable(broken, answers, () => {}), 'a');
+    expect(answers).toEqual({});
+
+    const provider = resumable(scripted(() => 'text'), answers, () => {});
+    await ask(provider, 'a');
+    await ask(provider, 'b');
+    provider.forgetLast();
+    expect(Object.keys(answers)).toHaveLength(1);
+  });
+
+  it('do not outlive a cancelled analysis on the way', async () => {
+    const answers: Answers = {};
+    await ask(resumable(scripted(() => 'text'), answers, () => {}), 'a');
+    const abort = new AbortController();
+    abort.abort();
+    await expect(resumable(scripted([]), answers, () => {}).chat({ system: 's', context: '', prompt: 'a', signal: abort.signal })).rejects.toSatisfy(isAbort);
   });
 });
 
