@@ -73,7 +73,7 @@ A starting point by available memory (any model in your Ollama library can be us
 | 16 GB | `qwen3:8b`, `gemma3:12b`, `qwen3:14b` |
 | 24–32 GB | `gpt-oss:20b`, `gemma3:27b`, `qwen3:32b` |
 
-Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part, for the map as well as for the reports; nothing is cut silently. Use a context window of 16,384 tokens or more when your computer can take it: with 8,192 a long meeting leaves no room to compare the map with it.
+Bigger models map processes more accurately and write better reports. Long transcripts that do not fit a local model's context window are condensed into process notes first, part by part, for the map as well as for the reports; nothing is cut silently. Use a context window of 16,384 tokens or more when your computer can take it: with 8,192 the map of a long meeting is compared with it part by part, which takes longer and finds the rules that are missing, but not a step that is merely in the wrong order.
 
 > Using the web app with Ollama? Ollama only answers sites it trusts. Set the environment variable `OLLAMA_ORIGINS` to the address of the site (for example `https://malonefreak.github.io`) and restart Ollama. The desktop app does not need this.
 

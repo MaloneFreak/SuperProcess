@@ -112,7 +112,7 @@ export function WorkingPage(): ReactNode {
                 </span>
                 <span className="min-w-0">
                   <span className={cx('block text-sm', active ? 'font-medium text-fg' : done ? 'text-muted' : 'text-faint')}>{t(`working.${stage}`)}</span>
-                  {active && stage === 'condense' && work.progress?.parts && (
+                  {active && (stage === 'condense' || stage === 'review') && work.progress?.parts && (
                     <span className="block text-xs text-muted">{t('working.condensePart', { part: work.progress.part, parts: work.progress.parts })}</span>
                   )}
                   {active && (stage === 'model' || stage === 'repair') && nodes > 0 && (

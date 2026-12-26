@@ -75,17 +75,54 @@ export const PROCESS_SCHEMA: JsonSchema = object({
   openQuestions: strings(),
 });
 
-export const REVIEW_SCHEMA: JsonSchema = object({
-  rules: array(
+/** A correction to a model, for when there is no room to write the whole model again. */
+export const CHANGES_SCHEMA: JsonSchema = object({
+  lanes: array(object({ id: string(), name: string() }), 'New lanes only.'),
+  nodes: array(
     object({
-      quote: string('The words of the source that state the rule, copied literally. One sentence at most.'),
-      correctedBy: string('Words from later in the sources that change or withdraw this rule, copied literally. Empty when nobody did.'),
-      path: string('Names of the steps such a case passes in the model, in the order of the flows, from the one concerned to the end event, e.g. "Amount above 5,000? > Approve order > Send order > Order sent". Empty when the model has no such path.'),
-      faithful: boolean('Whether that path does what the quote says.'),
-      problem: string('When it does not: what the model gets wrong or leaves out. Otherwise empty.'),
-      fix: string('When it does not: the change to make, that is which node or flow to add, move or remove. Otherwise empty.'),
+      id: string('A new id for a new node; the id it has for a node to change.'),
+      type: choice(NODE_TYPES),
+      name: string('Label shown on the diagram.'),
+      lane: string('Id of the lane that performs this node.'),
+      eventKind: choice(EVENT_KINDS, 'For events; "none" otherwise.'),
+      attachedTo: string('Boundary events: id of the activity it is attached to; "" otherwise.'),
+      description: string('What happens in this step, in one sentence.'),
     }),
-    'Every rule the sources state, in the order of the sources, 25 at most.',
+    'Nodes to add or change, never the ones that stay as they are.',
+  ),
+  removeNodes: strings('Ids of nodes to take out.'),
+  flows: array(
+    object({ from: string(), to: string(), label: string('Condition, for flows leaving a gateway.') }),
+    'Flows to add or relabel.',
+  ),
+  removeFlows: array(object({ from: string(), to: string() }), 'Flows to take out.'),
+});
+
+const reviewSchema = (verdict: Props): JsonSchema =>
+  object({
+    rules: array(
+      object({
+        quote: string('The words of the source that state the rule, copied literally. One sentence at most.'),
+        correctedBy: string('Words from later in the sources that change or withdraw this rule, copied literally. Empty when nobody did.'),
+        path: string('Names of the steps such a case passes in the model, in the order of the flows, from the one concerned to the end event, e.g. "Amount above 5,000? > Approve order > Send order > Order sent". Empty when the model has no such path.'),
+        ...verdict,
+        problem: string('When it does not: what the model gets wrong or leaves out. Otherwise empty.'),
+        fix: string('When it does not: the change to make, that is which node or flow to add, move or remove. Otherwise empty.'),
+      }),
+      'Every rule the sources state, in the order of the sources, 25 at most.',
+    ),
+  });
+
+export const REVIEW_SCHEMA = reviewSchema({ faithful: boolean('Whether that path does what the quote says.') });
+
+/**
+ * For material that is compared part by part. "different" is a verdict of its
+ * own because one part cannot tell a mistake from a rule that was changed in another.
+ */
+export const PART_REVIEW_SCHEMA = reviewSchema({
+  verdict: choice(
+    ['faithful', 'missing', 'different'],
+    'Whether that path does what the quote says. "missing": the model has no step or gateway for this rule. "different": it has one, with another amount, deadline, order, person or outcome.',
   ),
 });
 

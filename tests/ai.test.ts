@@ -651,6 +651,11 @@ describe('analyze', () => {
     const failing = scripted([goodModel, JSON.stringify({ rules: [rule] }), new AiError('server', 'boom'), goodModel]);
     await analyze(failing, { sources: [long], userNotes: '', language: 'auto' });
     expect(failing.requests[3].prompt).toContain('Request missing.');
+
+    // An answer that ends in the middle is asked for again, however short the meeting.
+    const cut = scripted([goodModel, faithful.slice(0, 60), JSON.stringify({ rules: [rule] }), goodModel]);
+    await analyze(cut, { sources: [transcript], userNotes: '', language: 'auto' });
+    expect(cut.requests[3].prompt).toContain('Request missing.');
   });
 
   it('does without the comparison when it fails or there is nothing said to compare with', async () => {
@@ -760,9 +765,10 @@ describe('analyze', () => {
     const result = await analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' });
     expect(result.model.name).toBe('Purchase request approval');
     expect(result.sources[0].format).toBe('WebVTT (notes)');
-    // Every request leaves room for its answer.
+    // Every request leaves room for its answer; the list of rules in one part is a short one.
     for (const req of provider.requests) {
-      expect(estimateTokens(req.system + req.context + req.prompt)).toBeLessThan(contextTokens * 0.65);
+      const share = req.schemaName === 'model_review' ? 0.8 : 0.65;
+      expect(estimateTokens(req.system + req.context + req.prompt)).toBeLessThan(contextTokens * share);
     }
   });
 
@@ -779,7 +785,67 @@ describe('analyze', () => {
     const chat = provider.chat.bind(provider);
     provider.chat = async (req) => ({ ...(await chat(req)), interrupted: true });
     await expect(analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' })).rejects.toMatchObject({ kind: 'network' });
-    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests, 'asked once more before giving up').toHaveLength(2);
+  });
+
+  describe('with a window too small for the material and the model together', () => {
+    const line = (i: number): string => `[00:${String(i).padStart(2, '0')}] Ana: We check line ${i} of the invoice against the order and file it.`;
+    const said = [...Array.from({ length: 99 }, (_, i) => line(i)), 'Rui: Damaged goods go back to the supplier.', ...Array.from({ length: 99 }, (_, i) => line(i + 99)), 'Rui: Up to 500 I decide.'].join('\n');
+    const source: SourceDocument = { ...transcript, text: said };
+    const rule = { correctedBy: '', path: '', problem: '', fix: '' };
+    const missing = { ...rule, quote: 'Damaged goods go back to the supplier.', verdict: 'missing', problem: 'No return of damaged goods.', fix: 'Add a gateway.' };
+    // The limit was changed in a part this one does not show.
+    const different = { ...rule, quote: 'Up to 500 I decide.', verdict: 'different', problem: 'The limit is 5,000.', fix: 'Set it to 500.' };
+    const wordy = { ...purchaseRaw, nodes: purchaseRaw.nodes.map((node) => ({ ...node, description: 'What happens here, told at length. '.repeat(14).trim() })) };
+    const last = purchaseRaw.flows.find((flow) => flow.to === 'e2')!;
+    const changes = {
+      lanes: [],
+      nodes: [
+        { id: 'g9', type: 'exclusiveGateway', name: 'Goods damaged?', lane: 'proc', eventKind: 'none', attachedTo: '', description: '' },
+        { id: 't99', type: 'manualTask', name: 'Return goods to supplier', lane: 'proc', eventKind: 'none', attachedTo: '', description: '' },
+      ],
+      removeNodes: [],
+      flows: [
+        { from: last.from, to: 'g9', label: '' },
+        { from: 'g9', to: 't99', label: 'Yes' },
+        { from: 'g9', to: last.to, label: 'No' },
+        { from: 't99', to: last.to, label: '' },
+      ],
+      removeFlows: [{ from: last.from, to: last.to }],
+    };
+    const small = (answers: Script) => scripted(answers, { provider: 'ollama', contextTokens: 8_192 });
+    const answer = (req: ChatRequest, list: unknown): string => {
+      if (!req.schema) return req.prompt.slice(req.prompt.indexOf('>\n') + 2, req.prompt.indexOf('\n</transcript>')).slice(0, 900);
+      if (req.schemaName === 'process_model') return JSON.stringify(wordy);
+      if (req.schemaName === 'model_changes') return JSON.stringify(list);
+      return JSON.stringify({ rules: [missing, different].filter((entry) => req.context.includes(entry.quote)) });
+    };
+
+    it('compares part by part with what was said, and asks for the changes alone', async () => {
+      const provider = small((req) => answer(req, changes));
+      const seen: string[] = [];
+      const result = await analyze(provider, { sources: [source], userNotes: 'Mind the audit.', language: 'auto' }, (progress) => {
+        if (progress.stage === 'review' && progress.chars === 0) seen.push(`${progress.part}/${progress.parts}`);
+      });
+      const reviews = provider.requests.filter((req) => req.schemaName === 'model_review');
+      expect(reviews.length).toBeGreaterThan(1);
+      expect(seen).toContain(`${seen.length}/${seen.length}`);
+      // Every word is compared, in the original and not in the notes made of it.
+      for (const part of [...said.split('\n'), 'Mind the audit.']) expect(reviews.some((req) => req.context.includes(part)), part).toBe(true);
+      const fixes = provider.requests.filter((req) => req.schemaName === 'model_changes');
+      expect(fixes).toHaveLength(1);
+      expect(fixes[0].prompt).toContain('No return of damaged goods.');
+      expect(fixes[0].prompt).not.toContain('The limit is 5,000.');
+      expect(result.model.nodes.map((node) => node.name)).toEqual(expect.arrayContaining([...purchaseRaw.nodes.map((node) => node.name), 'Return goods to supplier']));
+      expect(result.validation.counts.error).toBe(0);
+    });
+
+    it('asks again for changes that were cut off, and keeps the first model when they stay so', async () => {
+      const provider = small((req) => (req.schemaName === 'model_changes' ? JSON.stringify(changes).slice(0, 300) : answer(req, null)));
+      const result = await analyze(provider, { sources: [source], userNotes: '', language: 'auto' });
+      expect(provider.requests.filter((req) => req.schemaName === 'model_changes')).toHaveLength(2);
+      expect(result.model).toEqual(normalizeModel(wordy).model);
+    });
   });
 
   it('repairs from the model alone when the sources no longer fit beside it', async () => {
