@@ -110,9 +110,12 @@ export async function deleteAnalysis(id: string): Promise<void> {
 const ANSWERS_KEY = '__answers__';
 const KEEP_ANSWERS_MS = 24 * 60 * 60 * 1000;
 
+/** Deletes the answers instead when they are too old. */
 export async function loadAnswers(): Promise<Answers> {
   const saved = await get<{ at: number; answers: Answers }>(ANSWERS_KEY, store);
-  return saved && Date.now() - saved.at < KEEP_ANSWERS_MS ? saved.answers : {};
+  if (saved && Date.now() - saved.at < KEEP_ANSWERS_MS) return saved.answers;
+  if (saved) await clearAnswers();
+  return {};
 }
 
 export async function saveAnswers(answers: Answers): Promise<void> {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleModel } from '../src/samples/sample';
-import { listAnalyses, saveAnalysis, type Analysis } from '../src/state/history';
+import { listAnalyses, loadAnswers, saveAnalysis, saveAnswers, type Analysis } from '../src/state/history';
 
 const db = new Map<string, unknown>();
 vi.mock('idb-keyval', () => ({
@@ -38,6 +38,19 @@ describe('history', () => {
     }
     // A damaged entry can still be told apart and deleted.
     expect(entries.find((entry) => entry.id === 'b1')?.title).toBe('b1');
+  });
+
+  it('keeps the answers of an unfinished analysis for a day and then deletes them', async () => {
+    const hour = 60 * 60 * 1000;
+    const answers = { a: [{ text: 'notes', model: 'm' }] };
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    await saveAnswers(answers);
+    now.mockReturnValue(23 * hour);
+    expect(await loadAnswers()).toEqual(answers);
+    now.mockReturnValue(24 * hour);
+    expect(await loadAnswers()).toEqual({});
+    expect(db.size).toBe(0);
+    now.mockRestore();
   });
 
   it('survives an index that is not a list', async () => {
