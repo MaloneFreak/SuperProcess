@@ -124,7 +124,10 @@
     "fileImage": "{{name}} é uma imagem. Adicione o arquivo do diagrama ou uma transcrição.",
     "fileBinary": "{{name}} não é um tipo de arquivo aceito.",
     "fileEmpty": "{{name}} está vazio.",
-    "fileError": "Não foi possível ler {{name}}: {{message}}"
+    "fileError": "Não foi possível ler {{name}}: {{message}}",
+    "analyzing": "Há uma análise em andamento. Você pode iniciar outra quando ela terminar.",
+    "showProgress": "Ver andamento",
+    "unsaved": "Não salva"
   },
   "format": {
     "vsdx": "Visio",
@@ -171,7 +174,15 @@
     "server": "O provedor de IA informou um erro: {{message}}",
     "notConfigured": "Nenhuma IA conectada. Configure uma nas Configurações.",
     "aborted": "Cancelado.",
-    "unknown": "Algo deu errado: {{message}}"
+    "unknown": "Algo deu errado: {{message}}",
+    "interrupted": "A página foi recarregada enquanto este relatório era escrito, e ele foi interrompido. Tente de novo para escrevê-lo."
+  },
+  "pageError": {
+    "analysisTitle": "Não foi possível abrir esta análise",
+    "analysisText": "O registro guardado está danificado. As suas outras análises não foram afetadas. Você pode excluir esta pelo histórico.",
+    "title": "Não foi possível mostrar esta tela",
+    "text": "Algo inesperado aconteceu. As análises salvas continuam neste dispositivo.",
+    "reload": "Recarregar"
   },
   "result": {
     "allAnalyses": "Todas as análises",
@@ -216,7 +227,11 @@
     "zoomIn": "Aproximar",
     "zoomOut": "Afastar",
     "fit": "Ajustar à janela",
-    "notFound": "Esta análise não existe mais."
+    "notFound": "Esta análise não existe mais.",
+    "unsaved": "Esta análise não está salva: o navegador não conseguiu gravá-la, talvez por falta de espaço em disco. Ela será perdida quando esta página for fechada. Libere espaço e salve de novo, ou baixe os arquivos de que precisa.",
+    "storeAgain": "Salvar de novo",
+    "stored": "Análise salva no histórico.",
+    "storeFailed": "O navegador ainda não consegue gravar esta análise."
   },
   "style": {
     "label": "Estilo do diagrama",

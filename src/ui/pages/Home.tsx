@@ -47,6 +47,8 @@ export function HomePage(): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
   const history = useSession((state) => state.history);
+  const unsaved = useSession((state) => state.unsaved);
+  const analyzing = useSession((state) => state.work?.status === 'running');
   const [sources, setSources] = useState<SourceDocument[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
@@ -94,6 +96,16 @@ export function HomePage(): ReactNode {
           </Button>
           <Button variant="primary" onClick={() => navigate({ name: 'settings' })}>
             {t('home.connectAi')}
+          </Button>
+        </div>
+      )}
+
+      {analyzing && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4">
+          <Spinner size={20} />
+          <div className="min-w-0 flex-1 text-[13.5px]">{t('home.analyzing')}</div>
+          <Button onClick={() => navigate({ name: 'working' })} data-testid="show-progress">
+            {t('home.showProgress')}
           </Button>
         </div>
       )}
@@ -209,7 +221,7 @@ export function HomePage(): ReactNode {
           <Button
             variant="primary"
             size="lg"
-            disabled={!ready || sources.length === 0 || reading > 0}
+            disabled={!ready || analyzing || sources.length === 0 || reading > 0}
             onClick={() => void startAnalysis({ sources, notes, format: settings.diagramFormat })}
             icon={<ArrowRight size={18} />}
             data-testid="analyze"
@@ -236,6 +248,7 @@ export function HomePage(): ReactNode {
                     <span className="flex items-center gap-2">
                       <span className="truncate text-sm font-semibold">{entry.title}</span>
                       {entry.sample && <Badge tone="accent">{t('home.sample')}</Badge>}
+                      {entry.id in unsaved && <Badge tone="warn">{t('home.unsaved')}</Badge>}
                     </span>
                     <span className="block truncate text-xs text-muted">
                       {formatDate(entry.createdAt, settings.uiLanguage)} · {t('home.historySteps', { count: entry.steps })}

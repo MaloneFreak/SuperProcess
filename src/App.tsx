@@ -1,12 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { Header } from './ui/components/Header';
 import { HomePage } from './ui/pages/Home';
 import { ResultPage } from './ui/pages/Result';
 import { SettingsPage } from './ui/pages/SettingsPage';
 import { SetupPage } from './ui/pages/Setup';
 import { WorkingPage } from './ui/pages/Working';
-import { navigate, parseRoute, refreshHistory, useSession } from './state/session';
+import { hasWorkAtRisk, navigate, parseRoute, refreshHistory, useSession } from './state/session';
 import { isDark, useSettings } from './state/settings';
 import { cx } from './lib/util';
 
@@ -42,6 +43,15 @@ export function App(): ReactNode {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
+  // The browser asks before leaving while something would be lost.
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent): void => {
+      if (hasWorkAtRisk()) event.preventDefault();
+    };
+    addEventListener('beforeunload', onLeave);
+    return () => removeEventListener('beforeunload', onLeave);
+  }, []);
+
   // First run goes through the setup; a reload in the middle of an analysis goes home.
   useEffect(() => {
     if (!onboarded && route.name !== 'setup') navigate({ name: 'setup' });
@@ -53,17 +63,19 @@ export function App(): ReactNode {
     <div className="flex min-h-full flex-col">
       {!setup && <Header />}
       <main className="flex-1">
-        {setup ? (
-          <SetupPage />
-        ) : route.name === 'settings' ? (
-          <SettingsPage />
-        ) : route.name === 'working' ? (
-          <WorkingPage />
-        ) : route.name === 'analysis' ? (
-          <ResultPage id={route.id} />
-        ) : (
-          <HomePage />
-        )}
+        <ErrorBoundary key={route.name === 'analysis' ? route.id : route.name} route={route}>
+          {setup ? (
+            <SetupPage />
+          ) : route.name === 'settings' ? (
+            <SettingsPage />
+          ) : route.name === 'working' ? (
+            <WorkingPage />
+          ) : route.name === 'analysis' ? (
+            <ResultPage id={route.id} />
+          ) : (
+            <HomePage />
+          )}
+        </ErrorBoundary>
       </main>
       {/* Toasts sit at the top and never take clicks, so they cannot cover a button. */}
       <div className="pointer-events-none fixed top-[68px] left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2" aria-live="polite">

@@ -124,7 +124,10 @@
     "fileImage": "{{name}} is an image. Add the diagram file itself or a transcript.",
     "fileBinary": "{{name}} is not a supported file type.",
     "fileEmpty": "{{name}} is empty.",
-    "fileError": "{{name}} could not be read: {{message}}"
+    "fileError": "{{name}} could not be read: {{message}}",
+    "analyzing": "An analysis is in progress. You can start another one when it finishes.",
+    "showProgress": "View progress",
+    "unsaved": "Not saved"
   },
   "format": {
     "vsdx": "Visio",
@@ -171,7 +174,15 @@
     "server": "The AI provider reported an error: {{message}}",
     "notConfigured": "No AI is connected. Set one up in Settings.",
     "aborted": "Cancelled.",
-    "unknown": "Something went wrong: {{message}}"
+    "unknown": "Something went wrong: {{message}}",
+    "interrupted": "The page was reloaded while this report was being written, so it was interrupted. Try again to write it."
+  },
+  "pageError": {
+    "analysisTitle": "This analysis cannot be opened",
+    "analysisText": "The stored record is damaged. Your other analyses are not affected. You can delete this one from the history.",
+    "title": "This screen cannot be shown",
+    "text": "Something unexpected happened. Your saved analyses are still on this device.",
+    "reload": "Reload"
   },
   "result": {
     "allAnalyses": "All analyses",
@@ -216,7 +227,11 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Fit to window",
-    "notFound": "This analysis no longer exists."
+    "notFound": "This analysis no longer exists.",
+    "unsaved": "This analysis is not saved: the browser could not store it, perhaps because the disk is full. It will be lost when this page closes. Free up some space and save again, or download the files you need.",
+    "storeAgain": "Save again",
+    "stored": "Analysis saved in the history.",
+    "storeFailed": "The browser still cannot store this analysis."
   },
   "style": {
     "label": "Diagram style",

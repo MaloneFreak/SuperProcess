@@ -15,7 +15,7 @@ import { translatorFor } from '../../i18n';
 import { saveFile, safeFileName } from '../../lib/save';
 import { cx } from '../../lib/util';
 import type { Analysis } from '../../state/history';
-import { aiIsLocal, deleteReport, dismissReportJob, startReports, toast, useSession, type ReportJob } from '../../state/session';
+import { aiIsLocal, deleteReport, dismissReportJob, retryReportJob, startReports, toast, useSession, type ReportJob } from '../../state/session';
 import { REPORT_FORMATS, isDark, useSettings } from '../../state/settings';
 import { failureText } from '../errors';
 import { Badge, Button, Field, IconButton, Modal, Notice, ProgressBar, Select, Textarea } from './ui';
@@ -116,7 +116,7 @@ function FocusPicker({ selected, onToggle }: { selected: Set<string>; onToggle: 
   );
 }
 
-function JobRow({ job, model }: { job: ReportJob; model: string }): ReactNode {
+function JobRow({ job, model, ready }: { job: ReportJob; model: string; ready: boolean }): ReactNode {
   const { t } = useTranslation();
   const focusName = useFocusName();
   const failed = job.status === 'error';
@@ -129,6 +129,11 @@ function JobRow({ job, model }: { job: ReportJob; model: string }): ReactNode {
             {failed ? t('reports.failed') : job.status === 'queued' ? t('reports.queued') : t('reports.running')}
           </div>
         </div>
+        {job.error?.kind === 'interrupted' && (
+          <Button size="sm" disabled={!ready} onClick={() => void retryReportJob(job.id)}>
+            {t('common.retry')}
+          </Button>
+        )}
         <IconButton label={t('common.cancel')} onClick={() => dismissReportJob(job.id)}>
           <X size={16} />
         </IconButton>
@@ -274,7 +279,7 @@ export function ReportsPanel({ analysis, layout }: { analysis: Analysis; layout:
 
       <div className="mt-6 space-y-2.5">
         {jobs.map((job) => (
-          <JobRow key={job.id} job={job} model={settings.ai.model} />
+          <JobRow key={job.id} job={job} model={settings.ai.model} ready={ready} />
         ))}
         {reports.map((report) => (
           <div key={report.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3" data-testid="report-row">

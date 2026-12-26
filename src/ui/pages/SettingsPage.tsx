@@ -134,7 +134,7 @@ export function SettingsPage(): ReactNode {
             onClick={async () => {
               if (!confirm(t('settings.clearConfirm'))) return;
               await clearHistory();
-              useSession.setState({ current: null });
+              useSession.setState({ current: null, unsaved: {} });
               await refreshHistory();
               toast(t('ai.saved'));
             }}
@@ -146,7 +146,7 @@ export function SettingsPage(): ReactNode {
             onClick={async () => {
               if (!confirm(t('settings.resetConfirm'))) return;
               await clearHistory();
-              useSession.setState({ current: null, history: [], reportJobs: [] });
+              useSession.setState({ current: null, unsaved: {}, history: [], reportJobs: [] });
               settings.reset();
               navigate({ name: 'setup' });
             }}
