@@ -64,7 +64,7 @@ export function exportBpmn(model: ProcessModel, layout: DiagramLayout): string {
       ' xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"' +
       ' xmlns:di="http://www.omg.org/spec/DD/20100524/DI"' +
       ` id="${P}Definitions" targetNamespace="https://github.com/MaloneFreak/SuperProcess"` +
-      ' exporter="SuperProcess" exporterVersion="0.1.0">',
+      ` exporter="SuperProcess" exporterVersion="${escapeXml(__APP_VERSION__)}">`,
   );
 
   // ── Collaboration: the process pool, black-box pools, message flows ─────

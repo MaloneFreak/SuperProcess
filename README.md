@@ -174,7 +174,7 @@ SuperProcess is new. What has and has not been verified:
 - The Visio writer is tested by reading its files back and by opening them in LibreOffice Draw. It has not yet been opened in Microsoft Visio itself; if Visio reports a problem, please open an issue with the file.
 - The draw.io writer is tested by reading its files back and against draw.io's own BPMN shape definitions. The files have not been opened in draw.io itself.
 - The desktop app is opened and driven automatically on Linux, Windows and macOS (Apple silicon). The installers themselves and the native "Save as" window are not covered by those tests.
-- The automated tests run AI providers against scripted responses that follow their documented protocols, not against the live services. Maps and reports have also been tried by hand with Gemini Flash-Lite and Gemma 4, through an adapter that speaks the OpenAI protocol.
+- The automated tests run AI providers against scripted responses that follow their documented protocols, not against the live services. Maps and reports have also been tried by hand with Gemini Flash-Lite and Gemma 4, connected directly to Google. The connection to OpenRouter has not been tried with the live service.
 - The comparison with the meeting is made by the AI too. It finds many omissions, not all of them, so have the people who do the work review the map.
 - PDF reports use a font that covers Latin, Cyrillic and Greek. For other scripts, use Word or HTML.
 - Legacy `.vsd` files must be saved as `.vsdx` first. Audio is not transcribed: add the transcript.
