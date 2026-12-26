@@ -71,6 +71,8 @@ export type AiErrorKind =
   | 'rateLimit'
   | 'network'
   | 'modelNotFound'
+  /** The endpoint does not list its models: a server without that list, a wrong address, or a key it does not know. */
+  | 'noModelList'
   | 'refusal'
   /** The model got stuck writing the same words over and over. */
   | 'looping'

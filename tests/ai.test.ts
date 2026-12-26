@@ -445,6 +445,19 @@ describe('OpenAI-compatible provider', () => {
     mockFetch(() => json({ data: [{ id: 'other' }] }));
     await expect(provider().test()).rejects.toMatchObject({ kind: 'modelNotFound' });
   });
+
+  it('asks the model itself when the endpoint does not list its models', async () => {
+    const without = (chat: () => Response) => mockFetch((call) => (call.url.endsWith('/models') ? json({ error: { message: 'Requested entity was not found.' } }, 404) : chat()));
+    const calls = without(() => sse(chunks(['OK'])));
+    await expect(provider().listModels()).rejects.toMatchObject({ kind: 'noModelList' });
+    await provider().test();
+    expect(calls.map((call) => call.url.split('/').at(-1))).toEqual(['models', 'models', 'completions']);
+    // Google's answer to a key it does not accept.
+    without(() => json([{ error: { code: 400, message: 'Missing or invalid Authorization header.', status: 'INVALID_ARGUMENT' } }], 400));
+    await expect(provider().test()).rejects.toMatchObject({ kind: 'auth' });
+    without(() => json({ error: { message: 'no such model' } }, 404));
+    await expect(provider().test()).rejects.toMatchObject({ kind: 'modelNotFound' });
+  });
 });
 
 describe('Ollama provider', () => {

@@ -153,7 +153,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
-    const response = await request(joinUrl(this.config.baseUrl, 'models'), { headers: this.headers(), signal });
+    const response = await request(joinUrl(this.config.baseUrl, 'models'), { headers: this.headers(), signal }).catch((error: unknown) => {
+      // No model was asked for, so none can be missing. Google also answers this way when it does not accept the key.
+      throw error instanceof AiError && error.status === 404 ? new AiError('noModelList', error.message, 404) : error;
+    });
     type Entry = { id?: string; name?: string };
     const data = (await response.json()) as { data?: Entry[] } | Entry[];
     const items = Array.isArray(data) ? data : (data.data ?? []);
@@ -164,7 +167,15 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   async test(signal?: AbortSignal): Promise<void> {
-    const models = await this.listModels(signal);
+    let models: ModelInfo[];
+    try {
+      models = await this.listModels(signal);
+    } catch (error) {
+      if (!(error instanceof AiError) || error.kind !== 'noModelList') throw error;
+      // A short question tells what the list would have: whether the address, the key and the model work.
+      await this.chat({ system: 'Answer in one word.', context: '', prompt: 'Say OK.', signal });
+      return;
+    }
     if (models.length > 0 && !models.some((model) => model.id === this.config.model)) {
       throw new AiError('modelNotFound', `Model "${this.config.model}" is not available on this endpoint.`);
     }
