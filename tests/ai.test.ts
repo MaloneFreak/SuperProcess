@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { estimateTokens, parseJsonLenient } from '../src/ai/json';
 import { analyze, runReportJobs, writeReport } from '../src/ai/pipeline';
 import { AnthropicProvider } from '../src/ai/providers/anthropic';
@@ -231,14 +231,95 @@ describe('OpenAI-compatible provider', () => {
   it('maps errors and cut-off answers', async () => {
     mockFetch(() => json({ error: { message: 'Incorrect API key' } }, 401));
     await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'auth' });
+    vi.useFakeTimers(); // a rate limit is retried first
     mockFetch(() => json({ error: { message: 'slow down' } }, 429));
-    await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'rateLimit' });
+    const limited = expect(provider().chat(request())).rejects.toMatchObject({ kind: 'rateLimit' });
+    await vi.runAllTimersAsync();
+    await limited;
+    vi.useRealTimers();
     mockFetch(() => json({ error: { message: "This model's maximum context length is 8192 tokens" } }, 400));
     await expect(provider().chat(request({ schema: undefined }))).rejects.toMatchObject({ kind: 'tooLong' });
     mockFetch(() => sse(chunks(['{"a":'], 'length')));
     await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'truncated' });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(provider().chat(request())).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('flags an answer whose stream ended without an end marker', async () => {
+    const cut = chunks(['{"a":1']).slice(0, 1);
+    mockFetch(() => sse(cut));
+    expect(await provider().chat(request())).toMatchObject({ text: '{"a":1', interrupted: true });
+    // Servers may send only one of the two markers.
+    mockFetch(() => sse([...cut, 'data: [DONE]\n\n']));
+    expect((await provider().chat(request())).interrupted).toBe(false);
+    mockFetch(() => sse(chunks(['{"a":1}']).slice(0, 2)));
+    expect((await provider().chat(request())).interrupted).toBe(false);
+  });
+
+  describe('retries', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const busy = (status: number, headers: Record<string, string> = {}, body: unknown = { error: { message: 'busy' } }): Response =>
+      new Response(JSON.stringify(body), { status, headers });
+    /** Runs the request to its end, letting every wait elapse at once. */
+    const settle = async <T,>(promise: Promise<T>): Promise<T> => {
+      promise.catch(() => {});
+      await vi.runAllTimersAsync();
+      return promise;
+    };
+
+    it.each([408, 429, 500, 502, 503, 529])('tries again after a temporary %i', async (status) => {
+      const calls = mockFetch((_call, n) => (n < 3 ? busy(status) : sse(chunks(['{"ok":1}']))));
+      expect((await settle(provider().chat(request()))).text).toBe('{"ok":1}');
+      expect(calls).toHaveLength(3);
+      // The same request, not a fallback to a looser answer format.
+      expect(calls[2].body).toEqual(calls[0].body);
+    });
+
+    it('waits as long as the provider asks', async () => {
+      const waits: [Response, number][] = [
+        [busy(429, { 'retry-after': '20' }), 20_000],
+        [busy(429, {}, [{ error: { message: 'quota', details: [{ retryDelay: '34s' }] } }]), 34_000],
+      ];
+      for (const [first, wait] of waits) {
+        const calls = mockFetch((_call, n) => (n === 1 ? first : sse(chunks(['{}']))));
+        const pending = provider().chat(request());
+        await vi.advanceTimersByTimeAsync(wait - 1);
+        expect(calls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(calls).toHaveLength(2);
+        await pending;
+      }
+    });
+
+    it('gives up after a few tries, and at once when waiting cannot help', async () => {
+      let calls = mockFetch(() => busy(503));
+      await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'server', status: 503 });
+      expect(calls).toHaveLength(4);
+      for (const response of [
+        () => busy(429, { 'retry-after': '3600' }),
+        () => busy(429, {}, { error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }),
+      ]) {
+        calls = mockFetch(response);
+        await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'rateLimit' });
+        expect(calls).toHaveLength(1);
+      }
+      calls = mockFetch(() => busy(401));
+      await expect(settle(provider().chat(request()))).rejects.toMatchObject({ kind: 'auth' });
+      expect(calls).toHaveLength(1);
+    });
+
+    it('stops waiting when the user cancels', async () => {
+      const calls = mockFetch(() => busy(429, { 'retry-after': '30' }));
+      const abort = new AbortController();
+      const pending = provider().chat(request({ signal: abort.signal }));
+      pending.catch(() => {});
+      await vi.advanceTimersByTimeAsync(1_000);
+      abort.abort();
+      await expect(pending).rejects.toMatchObject({ kind: 'aborted' });
+      await vi.runAllTimersAsync();
+      expect(calls).toHaveLength(1);
+    });
   });
 
   it('lists models and checks the chosen one exists', async () => {
@@ -266,6 +347,11 @@ describe('Ollama provider', () => {
     expect(result).toMatchObject({ text: '{"x":2}', usage: { inputTokens: 100, outputTokens: 9 } });
     expect(calls[0].url).toBe('http://localhost:11434/api/chat');
     expect(calls[0].body).toMatchObject({ model: 'qwen3:8b', stream: true, format: { type: 'object' }, options: { num_ctx: 32768 } });
+  });
+
+  it('flags an answer whose stream ended before the model was done', async () => {
+    mockFetch(() => ndjson([{ message: { content: '{"x":' } }]));
+    expect(await provider().chat(request())).toMatchObject({ text: '{"x":', interrupted: true });
   });
 
   it('reports download progress', async () => {
@@ -416,6 +502,61 @@ describe('analyze', () => {
     for (const i of [0, 137, 399]) expect(sent).toContain(`line ${i} of the meeting`);
   });
 
+  it.each([8_192, 16_384])('analyses a short transcript with a %i-token window', async (contextTokens) => {
+    const provider = scripted([goodModel], { provider: 'ollama', contextTokens });
+    const result = await analyze(provider, { sources: [transcript], userNotes: '', language: 'auto' });
+    expect(provider.requests).toHaveLength(1);
+    expect(result.sources).toEqual([transcript]);
+  });
+
+  it.each([8_192, 16_384])('condenses a 60,000-character meeting until it fits a %i-token window', async (contextTokens) => {
+    const text = Array.from({ length: 900 }, (_, i) => `[${i}] Ana: line ${i}, we check the invoice against the order.`.padEnd(66, '.')).join('\n');
+    expect(text.length).toBeGreaterThan(60_000);
+    // A small model that only gets the text down to half its length each time.
+    const provider = scripted(
+      (req) => {
+        if (req.schema) return goodModel;
+        const chunk = req.prompt.slice(req.prompt.indexOf('>\n') + 2, req.prompt.indexOf('\n</transcript>'));
+        return chunk.split('\n').filter((_, i) => i % 2 === 0).join('\n');
+      },
+      { provider: 'ollama', contextTokens },
+    );
+    const result = await analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' });
+    expect(result.model.name).toBe('Purchase request approval');
+    expect(result.sources[0].format).toBe('WebVTT (notes)');
+    // Every request leaves room for its answer.
+    for (const req of provider.requests) {
+      expect(estimateTokens(req.system + req.context + req.prompt)).toBeLessThan(contextTokens * 0.65);
+    }
+  });
+
+  it('gives up when condensing no longer shortens the notes', async () => {
+    const text = 'We check the invoice.\n'.repeat(3_000);
+    const echo = scripted((req) => req.prompt, { provider: 'ollama', contextTokens: 16_384 });
+    await expect(analyze(echo, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' })).rejects.toMatchObject({ kind: 'tooLong' });
+    expect(echo.requests.length).toBeLessThan(10);
+  });
+
+  it('does not take notes that were cut off by a lost connection as complete', async () => {
+    const text = 'We check the invoice.\n'.repeat(3_000);
+    const provider = scripted(() => 'half of the no', { provider: 'ollama', contextTokens: 16_384 });
+    const chat = provider.chat.bind(provider);
+    provider.chat = async (req) => ({ ...(await chat(req)), interrupted: true });
+    await expect(analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' })).rejects.toMatchObject({ kind: 'network' });
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it('repairs from the model alone when the sources no longer fit beside it', async () => {
+    const text = 'We check the invoice.\n'.repeat(380);
+    const provider = scripted([flawed, goodModel], { provider: 'ollama', contextTokens: 8_192 });
+    const result = await analyze(provider, { sources: [{ ...transcript, text }], userNotes: '', language: 'auto' });
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[0].context).toContain('We check the invoice.');
+    expect(provider.requests[1].context).toBe('');
+    expect(provider.requests[1].prompt).toContain('not repeated');
+    expect(result.model.name).toBe('Purchase request approval');
+  });
+
   it('refuses rather than truncating a diagram that cannot fit', async () => {
     const huge: SourceDocument = { name: 'map.vsdx', kind: 'diagram', format: 'Visio', text: 'x'.repeat(200_000) };
     await expect(
@@ -461,6 +602,24 @@ describe('reports', () => {
     ]);
     expect(result.content.sections[0].table.rows).toEqual([['Review request', 'Waiting'], ['Chase', 'Manual']]);
     expect(result.content.actions[0]).toMatchObject({ effort: 'low', horizon: 'quickWin', findings: ['F1'] });
+  });
+
+  it('writes a report with an 8,192-token window', async () => {
+    const provider = scripted([answer], { provider: 'ollama', contextTokens: 8_192 });
+    const result = await writeReport(provider, { model, sources: [transcript], userNotes: '', language: 'auto' }, { focusId: 'cost', instructions: '' });
+    expect(result.content.title).toBe('Cost review');
+  });
+
+  it('rejects a report cut off by a lost connection instead of saving half of it', async () => {
+    const cut = answer.slice(0, answer.indexOf('"actions"'));
+    const event = `data: ${JSON.stringify({ choices: [{ delta: { content: cut } }] })}\n\n`;
+    const provider = new OpenAiCompatibleProvider(config({ baseUrl: 'https://llm.example/v1', apiKey: 'key', model: 'm-1' }));
+    const write = () => writeReport(provider, { model, sources: [], userNotes: '', language: 'auto' }, { focusId: 'cost', instructions: '' });
+    mockFetch(() => sse([event]));
+    await expect(write()).rejects.toMatchObject({ kind: 'network' });
+    // The server says it is done, but the JSON never closes.
+    mockFetch(() => sse([event, 'data: [DONE]\n\n']));
+    await expect(write()).rejects.toMatchObject({ kind: 'truncated' });
   });
 
   it('uses the user brief for a custom focus and the model language for "auto"', async () => {

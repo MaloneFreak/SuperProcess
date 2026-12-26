@@ -56,7 +56,11 @@ export class OpenAiCompatibleProvider implements AiProvider {
     let lastError: unknown;
     for (const mode of req.schema ? fallbacks : (['none'] as FormatMode[])) {
       try {
-        response = await request(url, { method: 'POST', headers: this.headers(), body: this.body(req, mode), signal: req.signal });
+        response = await request(
+          url,
+          { method: 'POST', headers: this.headers(), body: this.body(req, mode), signal: req.signal },
+          { retry: true },
+        );
         if (req.schema) this.format = mode;
         break;
       } catch (error) {
@@ -70,12 +74,16 @@ export class OpenAiCompatibleProvider implements AiProvider {
     let text = '';
     let model = this.config.model;
     let finish: string | null | undefined;
+    let done = false;
     const usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
     let started = false;
     for await (const line of lines(response, req.signal)) {
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
-      if (data === '[DONE]') break;
+      if (data === '[DONE]') {
+        done = true;
+        break;
+      }
       let chunk: Chunk;
       try {
         chunk = JSON.parse(data) as Chunk;
@@ -103,7 +111,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
     if (finish === 'length') throw new AiError('truncated', 'The answer was cut off because it reached the output limit.');
     if (finish === 'content_filter') throw new AiError('refusal', 'The provider filtered this request.');
     if (!text.trim()) throw new AiError('invalidOutput', 'The model returned an empty answer.');
-    return { text, model, usage };
+    // Servers end an answer with a finish reason, [DONE] or both. Neither means the connection dropped.
+    return { text, model, usage, interrupted: !finish && !done };
   }
 
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {

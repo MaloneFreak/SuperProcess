@@ -55,9 +55,18 @@ export interface AnalyzeResult {
   aiModel: string;
 }
 
-/** Tokens kept free for the instructions and the answer. */
-const OVERHEAD_TOKENS = 3_500;
+/** Tokens kept free for the answer; a small window gives up a share of itself instead. */
 const ANSWER_TOKENS = 8_000;
+const ANSWER_SHARE = 0.4;
+/** Chat template, tags and the inaccuracy of the token estimate. */
+const MARGIN_TOKENS = 256;
+
+/** Tokens left for the material once the instructions and the answer have their room. */
+function materialBudget(provider: AiProvider, instructions: string): number {
+  const window = provider.config.contextTokens;
+  const answer = Math.min(ANSWER_TOKENS, Math.floor(window * ANSWER_SHARE));
+  return window - answer - MARGIN_TOKENS - estimateTokens(instructions);
+}
 
 /** Problems worth a second pass by the model. */
 const REPAIRABLE: ReadonlySet<RuleCode> = new Set<RuleCode>([
@@ -100,51 +109,70 @@ function splitText(text: string, maxChars: number): string[] {
   return parts;
 }
 
+/** Notes shorter than this share of their text lose too much in one pass; another pass does the rest. */
+const MIN_NOTES_SHARE = 0.25;
+/** A pass that leaves more than this share of the text is not getting anywhere. */
+const MAX_NOTES_SHARE = 0.9;
+/** A word takes about two of the tokens counted by `estimateTokens`. */
+const WORDS_PER_TOKEN = 0.5;
+
 /**
  * Makes the sources fit the model's context window. Cloud models take whole
  * meetings at once; small local models get long transcripts condensed into
- * process notes first, part by part. Nothing is ever cut silently.
+ * process notes first, part by part, and the notes condensed again while they
+ * are still too long. Nothing is ever cut silently.
  */
 async function fitSources(
   provider: AiProvider,
   input: AnalyzeInput,
+  budget: number,
   onProgress: (progress: AnalyzeProgress) => void,
   signal: AbortSignal | undefined,
 ): Promise<{ sources: SourceDocument[]; usage: Usage }> {
-  const budget = provider.config.contextTokens - OVERHEAD_TOKENS - ANSWER_TOKENS;
   const size = (sources: SourceDocument[]): number => estimateTokens(sourcesBlock(sources, input.userNotes));
-  if (size(input.sources) <= budget) return { sources: input.sources, usage: EMPTY_USAGE };
+  // Diagrams are structured data and cannot be summarised.
+  const fixed = size(input.sources.map((source) => (source.kind === 'diagram' ? source : { ...source, text: '' })));
+  const partTokens = Math.max(1_500, budget * 0.55);
 
-  const partChars = Math.floor(Math.max(1_500, budget * 0.55) * 3.2);
-  const jobs = input.sources.map((source) => ({
-    source,
-    // Diagrams are structured data and cannot be summarised.
-    parts: source.kind === 'diagram' ? [] : splitText(source.text, partChars),
-  }));
-  const total = jobs.reduce((sum, job) => sum + job.parts.length, 0);
-  let done = 0;
+  let sources = input.sources;
   let usage = EMPTY_USAGE;
-  const condensed: SourceDocument[] = [];
-  for (const job of jobs) {
-    if (job.parts.length === 0) {
-      condensed.push(job.source);
-      continue;
+  for (let pass = 1; size(sources) > budget; pass++) {
+    if (fixed >= budget) throw new AiError('tooLong', 'The diagrams and notes alone are too long for this model.');
+    const before = size(sources) - fixed;
+    const share = Math.max(MIN_NOTES_SHARE, (MAX_NOTES_SHARE * (budget - fixed)) / before);
+    const jobs = sources.map((source) => ({
+      source,
+      parts: source.kind === 'diagram' ? [] : splitText(source.text, Math.floor(partTokens * 3.2)),
+    }));
+    const total = jobs.reduce((sum, job) => sum + job.parts.length, 0);
+    let done = 0;
+    const condensed: SourceDocument[] = [];
+    for (const { source, parts } of jobs) {
+      if (parts.length === 0) {
+        condensed.push(source);
+        continue;
+      }
+      const notes: string[] = [];
+      for (const [i, text] of parts.entries()) {
+        onProgress({ stage: 'condense', chars: 0, nodes: 0, part: done + 1, parts: total });
+        const maxWords = Math.max(20, Math.round(estimateTokens(text) * share * WORDS_PER_TOKEN));
+        const request = notesRequest({ source, part: i + 1, parts: parts.length, text, maxWords, again: pass > 1 });
+        const result = await provider.chat({ system: request.system, context: '', prompt: request.prompt, signal });
+        // Half a page of notes looks like a whole one: without this, the rest of the part would vanish.
+        if (result.interrupted) throw new AiError('network', 'The connection ended before the notes were complete.');
+        notes.push(result.text.trim());
+        usage = addUsage(usage, result.usage);
+        done++;
+      }
+      const format = pass === 1 ? `${source.format} (notes)` : source.format;
+      condensed.push({ ...source, format, text: notes.join('\n\n') });
     }
-    const notes: string[] = [];
-    for (let i = 0; i < job.parts.length; i++) {
-      onProgress({ stage: 'condense', chars: 0, nodes: 0, part: done + 1, parts: total });
-      const request = notesRequest(job.source, i + 1, job.parts.length, job.parts[i]);
-      const result = await provider.chat({ system: request.system, context: '', prompt: request.prompt, signal });
-      notes.push(result.text.trim());
-      usage = addUsage(usage, result.usage);
-      done++;
+    sources = condensed;
+    if (size(sources) > budget && size(sources) - fixed > before * MAX_NOTES_SHARE) {
+      throw new AiError('tooLong', 'The material is too long for this model, even after condensing it.');
     }
-    condensed.push({ ...job.source, format: `${job.source.format} (notes)`, text: notes.join('\n\n') });
   }
-  if (size(condensed) > budget) {
-    throw new AiError('tooLong', 'The material is too long for this model, even after condensing it.');
-  }
-  return { sources: condensed, usage };
+  return { sources, usage };
 }
 
 function countNodes(text: string): number {
@@ -157,16 +185,16 @@ export async function analyze(
   onProgress: (progress: AnalyzeProgress) => void = () => {},
   signal?: AbortSignal,
 ): Promise<AnalyzeResult> {
-  const fitted = await fitSources(provider, input, onProgress, signal);
-  let usage = fitted.usage;
   const system = extractionSystem(input.language);
+  const fitted = await fitSources(provider, input, materialBudget(provider, system + EXTRACTION_PROMPT), onProgress, signal);
+  let usage = fitted.usage;
   const context = sourcesBlock(fitted.sources, input.userNotes);
 
-  const run = async (stage: AnalyzeStage, prompt: string) => {
+  const run = async (stage: AnalyzeStage, prompt: string, material: string) => {
     onProgress({ stage, chars: 0, nodes: 0 });
     const result = await provider.chat({
       system,
-      context,
+      context: material,
       prompt,
       schema: PROCESS_SCHEMA,
       schemaName: 'process_model',
@@ -179,7 +207,7 @@ export async function analyze(
     return { ...normalized, truncated: parsed.truncated, aiModel: result.model };
   };
 
-  let best = await run('model', EXTRACTION_PROMPT);
+  let best = await run('model', EXTRACTION_PROMPT, context);
   if (best.model.nodes.length === 0) {
     throw new AiError('invalidOutput', 'The model found no process steps in this material.');
   }
@@ -190,9 +218,15 @@ export async function analyze(
   if (best.truncated) {
     problems.unshift('The previous answer was cut off before it was complete. Make sure every path reaches an end event.');
   }
-  if (problems.length > 0) {
+  const listed = [...new Set(problems)].slice(0, 25);
+  // The model to repair takes room too. When it does not fit beside the
+  // sources, it is repaired without them; a server would cut the request silently.
+  const attempt = [true, false]
+    .map((withSources) => ({ prompt: repairPrompt(best.model, listed, withSources), context: withSources ? context : '' }))
+    .find((request) => estimateTokens(request.context) <= materialBudget(provider, system + request.prompt));
+  if (problems.length > 0 && attempt) {
     try {
-      const repaired = await run('repair', repairPrompt(best.model, [...new Set(problems)].slice(0, 25)));
+      const repaired = await run('repair', attempt.prompt, attempt.context);
       const repairedValidation = validateModel(repaired.model);
       const better =
         repaired.model.nodes.length > 0 &&
@@ -255,7 +289,10 @@ export async function writeReport(
   callbacks: ReportCallbacks = {},
 ): Promise<ReportResult> {
   const stats = computeStats(input.model);
-  const budget = provider.config.contextTokens - OVERHEAD_TOKENS - ANSWER_TOKENS;
+  const focus = findFocus(job.focusId) ?? null;
+  const system = reportSystem(input.language, input.model.language || 'en');
+  const prompt = reportPrompt(focus, job.instructions);
+  const budget = materialBudget(provider, system + prompt);
   let context = reportContext(input.model, stats, input.sources, input.userNotes);
   let note = '';
   if (estimateTokens(context) > budget) {
@@ -266,12 +303,11 @@ export async function writeReport(
     if (estimateTokens(context) > budget) throw new AiError('tooLong', 'The process model is too large for this model.');
   }
 
-  const focus = findFocus(job.focusId) ?? null;
   const language = input.language === 'auto' ? input.model.language || 'en' : input.language;
   const result = await provider.chat({
-    system: reportSystem(input.language, input.model.language || 'en'),
+    system,
     context,
-    prompt: reportPrompt(focus, job.instructions) + note,
+    prompt: prompt + note,
     schema: REPORT_SCHEMA,
     schemaName: 'process_report',
     signal: callbacks.signal,
@@ -279,6 +315,10 @@ export async function writeReport(
     onText: (text) => callbacks.onProgress?.(text.length),
   });
   const parsed = parseJsonLenient(result.text);
+  // Half a report looks finished once its JSON is closed, so it must not be saved.
+  if (parsed.truncated) {
+    throw new AiError(result.interrupted ? 'network' : 'truncated', 'The answer was cut off before the report was complete.');
+  }
   const content = normalizeReport(parsed.value, new Set(input.model.nodes.map((node) => node.id)));
   if (!content.executiveSummary && content.findings.length === 0 && content.sections.length === 0) {
     throw new AiError('invalidOutput', 'The model returned an empty report.');
