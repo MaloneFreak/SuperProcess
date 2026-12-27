@@ -291,6 +291,11 @@ export function ReportsPanel({ analysis, layout }: { analysis: Analysis; layout:
               <div className="truncate text-xs text-muted">
                 {focusName(report.focusId)} · {t('reports.writtenBy', { model: report.model, date: formatDate(report.createdAt, settings.uiLanguage) })}
               </div>
+              {report.revision !== analysis.revision && (
+                <div className="text-xs text-warn" data-testid="report-outdated">
+                  {t('reports.outdated')}
+                </div>
+              )}
             </div>
             <ScoreBadge value={report.content.score.value} />
             <Button size="sm" onClick={() => setViewing(report.id)} icon={<Eye size={15} />}>

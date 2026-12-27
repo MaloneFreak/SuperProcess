@@ -42,7 +42,7 @@ test('first run without an AI: the sample process, BPMN check, step details, the
   await page.locator('.sp-node[data-id="t5"]').click();
   const details = page.getByTestId('step-details');
   await expect(details).toContainText('Approve invoice');
-  await expect(details).toContainText('Cost centre manager');
+  await expect(page.getByTestId('step-who').locator('option:checked')).toHaveText('Cost centre manager');
   await expect(details).toContainText('Approvals by phone or in the corridor leave no record');
 
   // Reports need an AI.

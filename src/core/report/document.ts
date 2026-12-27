@@ -178,9 +178,9 @@ export function buildReportDocument(report: Report, model: ProcessModel, focusNa
     for (const finding of content.findings) {
       const fields: [string, string][] = [];
       if (finding.category) fields.push([t('report.category'), finding.category]);
-      if (finding.steps.length > 0) {
-        fields.push([t('report.steps'), finding.steps.map((step) => nodeName.get(step) ?? step).join(' · ')]);
-      }
+      // A step may have been taken off the map since the report was written.
+      const steps = finding.steps.flatMap((step) => nodeName.get(step) ?? []);
+      if (steps.length > 0) fields.push([t('report.steps'), steps.join(' · ')]);
       if (finding.description) fields.push([t('report.findings'), finding.description]);
       if (finding.evidence) fields.push([t('report.evidence'), finding.evidence]);
       if (finding.impact) fields.push([t('report.impact'), finding.impact]);

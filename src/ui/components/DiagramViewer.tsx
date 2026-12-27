@@ -19,6 +19,8 @@ export function DiagramViewer({
   height,
   background,
   onSelect,
+  reveal,
+  children,
 }: {
   /** Trusted markup produced by the SVG renderer. */
   svg: string;
@@ -26,12 +28,16 @@ export function DiagramViewer({
   height: number;
   background: string;
   onSelect?: (nodeId: string | null) => void;
+  /** A place in the diagram to bring into view when it changes. */
+  reveal?: { x: number; y: number; width: number; height: number };
+  /** Drawn over the diagram. */
+  children?: ReactNode;
 }): ReactNode {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; moved: boolean; pointer: number } | null>(null);
-  const fitted = useRef('');
+  const opened = useRef(false);
 
   const fit = useCallback((): void => {
     const box = container.current;
@@ -58,14 +64,30 @@ export function DiagramViewer({
     setView({ scale, x: pad, y: (box.clientHeight - height * scale) / 2 });
   }, [fit, width, height]);
 
-  // Position the view when a different diagram is shown (not on every re-render of the same one).
+  // Position the view once: a correction changes the size of the diagram, and
+  // must not take the person away from where they are working.
   useLayoutEffect(() => {
-    const key = `${width}x${height}`;
-    if (fitted.current !== key) {
-      fitted.current = key;
-      open();
-    }
-  }, [open, width, height]);
+    if (opened.current) return;
+    opened.current = true;
+    open();
+  }, [open]);
+
+  // Move only as far as it takes to see the whole step, clear of the buttons.
+  const { x: left, y: top, width: wide, height: high } = reveal ?? {};
+  useLayoutEffect(() => {
+    const box = container.current;
+    if (!box || left === undefined || top === undefined || wide === undefined || high === undefined) return;
+    setView((current) => {
+      const along = (offset: number, from: number, size: number, room: number, margin: number): number => {
+        const first = margin - from * current.scale;
+        const last = room - margin - (from + size) * current.scale;
+        return offset < first ? first : offset > last ? Math.max(first, last) : offset;
+      };
+      const x = along(current.x, left, wide, box.clientWidth, 24);
+      const y = along(current.y, top, high, box.clientHeight, 56);
+      return x === current.x && y === current.y ? current : { ...current, x, y };
+    });
+  }, [left, top, wide, high]);
 
   // The name of an external pool is drawn in the middle of its band, which on
   // a wide process is often out of view. It slides along the band to stay in
@@ -117,10 +139,17 @@ export function DiagramViewer({
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl border border-line" style={{ background }}>
+    <div className="relative h-full w-full rounded-xl border border-line" style={{ background }}>
       <div
         ref={container}
-        className="h-full w-full touch-none select-none"
+        className="h-full w-full touch-none overflow-hidden rounded-[inherit] select-none"
+        onScroll={(event) => {
+          // The browser scrolls to a word it was asked to find; the view takes that over.
+          const { scrollLeft, scrollTop } = event.currentTarget;
+          if (scrollLeft === 0 && scrollTop === 0) return;
+          event.currentTarget.scrollTo(0, 0);
+          setView((current) => ({ ...current, x: current.x - scrollLeft, y: current.y - scrollTop }));
+        }}
         style={{ cursor: drag.current?.moved ? 'grabbing' : 'grab' }}
         onPointerDown={(event) => {
           drag.current = { x: event.clientX, y: event.clientY, moved: false, pointer: event.pointerId };
@@ -170,6 +199,7 @@ export function DiagramViewer({
           <Maximize size={16} />
         </IconButton>
       </div>
+      {children}
     </div>
   );
 }

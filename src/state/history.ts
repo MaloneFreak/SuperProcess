@@ -22,6 +22,8 @@ export interface Analysis {
   /** Output format chosen when the analysis was started. */
   format: DiagramFormat;
   model: ProcessModel;
+  /** Changes with every correction made by hand. Absent while the map is as the AI made it. */
+  revision?: string;
   repairs: Repair[];
   aiModel: string;
   usage: Usage;

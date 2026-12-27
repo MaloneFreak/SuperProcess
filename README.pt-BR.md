@@ -17,8 +17,9 @@
 1. **Você adiciona o material.** A transcrição da reunião em que as pessoas explicaram como o trabalho é feito (`.vtt`, `.srt`, `.txt`, `.docx`, `.pdf`, `.json` de ferramentas de transcrição), um diagrama existente (`.vsdx`, `.bpmn`, `.drawio`) ou os dois.
 2. **Uma IA mapeia o processo.** Ela lê tudo, reconstrói o processo como ele funciona hoje e o escreve como um modelo BPMN 2.0: raias, tarefas, gateways, eventos, participantes externos e fluxos de mensagem, com os sistemas, documentos, prazos e problemas citados em cada etapa.
 3. **O SuperProcess confere e desenha.** O modelo é verificado contra 25 regras BPMN, corrigido quando necessário e diagramado automaticamente, com raias e fluxos ortogonais.
-4. **Você salva** em Visio, BPMN 2.0, draw.io, SVG, PNG ou PDF.
-5. **Você pede relatórios.** Escolha um ou vários focos (redução de custos, lacunas de compliance, auditabilidade, riscos e controles, proteção de dados, automação e mais 12, ou descreva o seu). Os relatórios são escritos em paralelo e salvos em Word, PDF, HTML ou Markdown.
+4. **Você corrige o que ficou errado.** Clique em uma etapa para mudar o que é feito, quem faz e para onde vai, para acrescentar uma etapa ou pergunta que faltou, ou para excluir. O mapa se redesenha sozinho e toda correção pode ser desfeita. Não precisa de IA nem de conhecer BPMN.
+5. **Você salva** em Visio, BPMN 2.0, draw.io, SVG, PNG ou PDF.
+6. **Você pede relatórios.** Escolha um ou vários focos (redução de custos, lacunas de compliance, auditabilidade, riscos e controles, proteção de dados, automação e mais 12, ou descreva o seu). Os relatórios são escritos em paralelo e salvos em Word, PDF, HTML ou Markdown.
 
 | | |
 |---|---|
@@ -146,7 +147,7 @@ npm run desktop
 
 | Caminho | Conteúdo |
 |---|---|
-| `src/core/model` | O modelo do processo, o normalizador que conserta a saída da IA, o verificador de regras BPMN |
+| `src/core/model` | O modelo do processo, o normalizador que conserta a saída da IA, o verificador de regras BPMN, as correções feitas à mão |
 | `src/core/layout` | Layout automático com raias e roteamento ortogonal |
 | `src/core/render` | Símbolos BPMN e o renderizador SVG |
 | `src/core/export`, `src/core/import` | Leitores e gravadores de todos os formatos de arquivo |
@@ -172,7 +173,7 @@ O SuperProcess é novo. O que foi e o que não foi verificado:
 - O gravador de draw.io é testado lendo de volta os arquivos e contra as definições de formas BPMN do próprio draw.io. Os arquivos ainda não foram abertos no draw.io em si.
 - O app de desktop é aberto e percorrido automaticamente no Linux, no Windows e no macOS (Apple silicon). Esses testes não cobrem os instaladores nem a janela nativa "Salvar como".
 - Os provedores de IA são testados contra respostas simuladas que seguem os protocolos documentados, não contra os serviços reais. Mapas e relatórios também foram experimentados à mão com o Gemini Flash-Lite e o Gemma 4, ligados diretamente ao Google, e com um modelo gratuito pelo OpenRouter. A maioria dos modelos gratuitos de lá estava lotada no dia do teste, e o mapa da reunião de exemplo levou dez minutos.
-- A comparação com a reunião também é feita pela IA. Ela encontra muitas omissões, mas não todas, então peça a quem faz o trabalho que revise o mapa.
+- A comparação com a reunião também é feita pela IA. Ela encontra muitas omissões, mas não todas, então peça a quem faz o trabalho que revise o mapa e o corrija no app.
 - Os relatórios em PDF usam uma fonte que cobre latim, cirílico e grego. Para outros alfabetos, use Word ou HTML.
 - Arquivos `.vsd` antigos precisam ser salvos como `.vsdx` antes. Áudio não é transcrito: adicione a transcrição.
 

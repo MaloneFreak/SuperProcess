@@ -11,6 +11,7 @@ import { resumable, type Answers, type ResumableProvider } from '../ai/resume';
 import { AiError, EMPTY_USAGE, isAbort, type AiErrorKind } from '../ai/types';
 import type { DiagramFormat } from '../core/export';
 import type { SourceDocument } from '../core/import';
+import type { ProcessModel } from '../core/model/types';
 import type { Report } from '../core/report/types';
 import { newId } from '../lib/util';
 import { sampleModel, sampleTranscript } from '../samples/sample';
@@ -76,12 +77,20 @@ interface AnalysisRequest {
   format: DiagramFormat;
 }
 
+/** A state of the map to go back to. */
+interface MapState {
+  model: ProcessModel;
+  revision?: string;
+}
+
 interface Session {
   route: Route;
   history: AnalysisSummary[];
   current: Analysis | null;
   /** Finished work the browser could not store, by analysis id. */
   unsaved: Record<string, Analysis>;
+  /** What the corrections to a map replaced, by analysis id. Kept until the page is closed. */
+  edits: Record<string, { past: MapState[]; future: MapState[] }>;
   work: Work | null;
   reportJobs: ReportJob[];
   toasts: Toast[];
@@ -131,6 +140,7 @@ export const useSession = create<Session>(() => ({
   history: [],
   current: null,
   unsaved: {},
+  edits: {},
   work: null,
   reportJobs: restoreReportJobs(),
   toasts: [],
@@ -249,8 +259,42 @@ export function updateAnalysis(id: string, change: (analysis: Analysis) => Analy
     const base = get().current?.id === id ? get().current : await findAnalysis(id);
     if (!base) return;
     const next = change(base);
+    if (next === base) return;
     await store(next);
     if (get().current?.id === id) set({ current: next });
+  });
+}
+
+const KEEP_EDITS = 100;
+
+/**
+ * Corrects the map of an analysis by hand. Returns the map before and after,
+ * or null when nothing changed.
+ */
+export async function editMap(id: string, change: (model: ProcessModel) => ProcessModel): Promise<{ before: ProcessModel; after: ProcessModel } | null> {
+  let result: { before: ProcessModel; after: ProcessModel } | null = null;
+  await updateAnalysis(id, (latest) => {
+    const model = change(latest.model);
+    if (JSON.stringify(model) === JSON.stringify(latest.model)) return latest;
+    result = { before: latest.model, after: model };
+    const past = get().edits[id]?.past ?? [];
+    set((state) => ({ edits: { ...state.edits, [id]: { past: [...past, { model: latest.model, revision: latest.revision }].slice(-KEEP_EDITS), future: [] } } }));
+    return { ...latest, model, revision: newId() };
+  });
+  return result;
+}
+
+/** Goes one correction back, or forward again. */
+export function stepThroughEdits(id: string, direction: 'undo' | 'redo'): Promise<void> {
+  return updateAnalysis(id, (latest) => {
+    const { past, future } = get().edits[id] ?? { past: [], future: [] };
+    const target = direction === 'undo' ? past.at(-1) : future[0];
+    if (!target) return latest;
+    const now: MapState = { model: latest.model, revision: latest.revision };
+    const edits = direction === 'undo' ? { past: past.slice(0, -1), future: [now, ...future] } : { past: [...past, now], future: future.slice(1) };
+    set((state) => ({ edits: { ...state.edits, [id]: edits } }));
+    // Renaming the analysis is not a correction, so it stays.
+    return { ...latest, model: { ...target.model, name: latest.model.name }, revision: target.revision };
   });
 }
 
@@ -442,6 +486,7 @@ export async function startReports(analysisId: string, requests: ReportRequest[]
         language: result.language,
         createdAt: new Date().toISOString(),
         model: result.aiModel,
+        revision: analysis.revision,
         content: result.content,
       };
       await updateAnalysis(analysisId, (latest) => ({ ...latest, reports: [...latest.reports, report] }));
