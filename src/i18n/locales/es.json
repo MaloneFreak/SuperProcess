@@ -134,8 +134,8 @@
     "geminiFree": "En el nivel gratuito, Google usa lo que envías para mejorar sus productos, y revisores humanos pueden leer fragmentos. No envíes información confidencial o personal, salvo que la facturación esté activa en el proyecto de la clave."
   },
   "home": {
-    "title": "¿Qué quiere organizar?",
-    "subtitle": "Elija un modelo listo y adáptelo a su empresa. No hace falta IA.",
+    "title": "¿Qué quieres organizar?",
+    "subtitle": "Elige un modelo listo y adáptalo a tu empresa. No hace falta IA.",
     "dropTitle": "Suelta los archivos aquí o haz clic para buscarlos",
     "dropHint": "Transcripciones y documentos: .txt .vtt .srt .docx .pdf .json · Diagramas: .vsdx .bpmn .drawio",
     "dropActive": "Suelta para añadir los archivos",
@@ -170,12 +170,12 @@
     "analyzing": "Hay un análisis en curso. Podrás iniciar otro cuando termine.",
     "showProgress": "Ver progreso",
     "unsaved": "Sin guardar",
-    "ownTitle": "O muestre cómo es hoy",
-    "ownText": "Agregue la transcripción de una reunión, notas o un diagrama existente. La IA lee el material y arma el mapa y el paso a paso."
+    "ownTitle": "O muestra cómo es hoy",
+    "ownText": "Añade la transcripción de una reunión, notas o un diagrama existente. La IA lee el material y arma el mapa y el paso a paso."
   },
   "templates": {
     "others": "Otros modelos",
-    "hint": "Las respuestas ya vienen marcadas. Cambie solo lo que sea diferente en su empresa.",
+    "hint": "Las respuestas ya vienen marcadas. Cambia solo lo que sea diferente en tu empresa.",
     "preview": "Cómo quedará",
     "open": "Está bien, ver el mapa",
     "list": "Modelos listos"
@@ -308,11 +308,9 @@
     "after": "después, {{goal}}",
     "parallel": "A partir de aquí, al mismo tiempo: pasos {{steps}}.",
     "joins": "Empieza solo cuando termina todo lo que va al mismo tiempo.",
-    "who": "{{who}}: {{what}}",
-    "hint": "Haga clic en un paso para ver dónde está en el mapa.",
+    "hint": "Haz clic en un paso para ver dónde está en el mapa.",
     "fix": "Corregir",
     "print": "Imprimir los pasos",
-    "title": "Paso a paso",
     "empty": "Este mapa todavía no tiene pasos."
   },
   "edit": {

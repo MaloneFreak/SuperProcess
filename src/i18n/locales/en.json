@@ -308,11 +308,9 @@
     "after": "then {{goal}}",
     "parallel": "From here on, at the same time: steps {{steps}}.",
     "joins": "Starts only when everything that runs at the same time is done.",
-    "who": "{{who}}: {{what}}",
     "hint": "Click a step to see where it is on the map.",
     "fix": "Correct",
     "print": "Print the steps",
-    "title": "Step by step",
     "empty": "This map has no steps yet."
   },
   "edit": {

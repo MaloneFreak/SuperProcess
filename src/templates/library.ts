@@ -19,7 +19,7 @@ const purchasing: Template = {
   id: 'purchasing',
   name: ['Purchasing', 'Compras', 'Compras'],
   span: ['From the request to the payment', 'Do pedido ao pagamento', 'De la solicitud al pago'],
-  ask: ['How does your company buy things?', 'Como são as compras na sua empresa?', '¿Cómo son las compras en su empresa?'],
+  ask: ['How does your company buy things?', 'Como são as compras na sua empresa?', '¿Cómo son las compras en tu empresa?'],
   summary: [
     'Somebody asks for something the company needs. The price is checked, the purchase is approved and made, the delivery is checked and the invoice is paid.',
     'Alguém pede algo de que a empresa precisa. O preço é levantado, a compra é aprovada e feita, a entrega é conferida e a nota é paga.',
@@ -95,7 +95,7 @@ const sales: Template = {
   id: 'sales',
   name: ['Sales', 'Vendas', 'Ventas'],
   span: ['From the first contact to the delivery', 'Do primeiro contato à entrega', 'Del primer contacto a la entrega'],
-  ask: ['How does your company sell?', 'Como são as vendas na sua empresa?', '¿Cómo son las ventas en su empresa?'],
+  ask: ['How does your company sell?', 'Como são as vendas na sua empresa?', '¿Cómo son las ventas en tu empresa?'],
   summary: [
     'A customer gets in touch, hears the price and decides. When the sale is closed, the order is recorded, invoiced, delivered and paid.',
     'Um cliente entra em contato, recebe o preço e decide. Fechada a venda, o pedido é registrado, faturado, entregue e pago.',
@@ -156,7 +156,7 @@ const hiring: Template = {
   id: 'hiring',
   name: ['Hiring', 'Contratação', 'Contratación'],
   span: ['From the open position to the first day', 'Da vaga aberta ao primeiro dia', 'De la vacante al primer día'],
-  ask: ['How does your company hire people?', 'Como são as contratações na sua empresa?', '¿Cómo contrata su empresa?'],
+  ask: ['How does your company hire people?', 'Como são as contratações na sua empresa?', '¿Cómo contrata tu empresa?'],
   summary: [
     'Somebody is missing in the team. The position is described and announced, candidates are chosen and interviewed, and whoever accepts the offer is registered before the first day.',
     'Falta alguém na equipe. A vaga é descrita e divulgada, os candidatos são escolhidos e entrevistados, e quem aceita a proposta é registrado antes do primeiro dia.',
@@ -209,7 +209,7 @@ const payables: Template = {
   id: 'payables',
   name: ['Bills to pay', 'Contas a pagar', 'Cuentas por pagar'],
   span: ['From the bill to the receipt', 'Da conta recebida ao comprovante', 'De la cuenta recibida al comprobante'],
-  ask: ['How does your company pay its bills?', 'Como as contas são pagas na sua empresa?', '¿Cómo se pagan las cuentas en su empresa?'],
+  ask: ['How does your company pay its bills?', 'Como as contas são pagas na sua empresa?', '¿Cómo se pagan las cuentas en tu empresa?'],
   summary: [
     'A bill arrives, its amount and due date are recorded, it is checked and approved, paid on the right day, and the receipt is filed.',
     'Chega uma conta, o valor e o vencimento são anotados, ela é conferida e aprovada, paga no dia certo, e o comprovante é guardado.',
@@ -269,7 +269,7 @@ const collections: Template = {
   id: 'collections',
   name: ['Late payments', 'Cobrança', 'Cobranza'],
   span: ['From the due date to an agreement', 'Do vencimento ao acordo com o cliente', 'Del vencimiento al acuerdo con el cliente'],
-  ask: ['How does your company collect late payments?', 'Como é a cobrança na sua empresa?', '¿Cómo es la cobranza en su empresa?'],
+  ask: ['How does your company collect late payments?', 'Como é a cobrança na sua empresa?', '¿Cómo es la cobranza en tu empresa?'],
   summary: [
     'When a customer does not pay on time, somebody gets in touch and agrees on a new date. Without an agreement, the company decides what to do about the debt.',
     'Quando um cliente não paga no prazo, alguém entra em contato e combina uma nova data. Sem acordo, a empresa decide o que fazer com a dívida.',
@@ -308,7 +308,7 @@ const complaints: Template = {
   id: 'complaints',
   name: ['Complaints', 'Atendimento', 'Reclamos'],
   span: ['From the complaint to the answer', 'Da reclamação à resposta', 'Del reclamo a la respuesta'],
-  ask: ['How does your company deal with complaints?', 'Como as reclamações são tratadas na sua empresa?', '¿Cómo se atienden los reclamos en su empresa?'],
+  ask: ['How does your company deal with complaints?', 'Como as reclamações são tratadas na sua empresa?', '¿Cómo se atienden los reclamos en tu empresa?'],
   summary: [
     'A customer complains. The complaint is recorded, its cause is found, the money is returned or the product exchanged when that is the case, and the customer gets an answer.',
     'Um cliente reclama. A reclamação é anotada, a causa é descoberta, o dinheiro é devolvido ou o produto trocado quando é o caso, e o cliente recebe uma resposta.',

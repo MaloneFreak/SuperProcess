@@ -308,11 +308,9 @@
     "after": "depois, {{goal}}",
     "parallel": "Daqui em diante, ao mesmo tempo: passos {{steps}}.",
     "joins": "Só começa quando terminar tudo o que corre ao mesmo tempo.",
-    "who": "{{who}}: {{what}}",
     "hint": "Clique em um passo para ver onde ele fica no mapa.",
     "fix": "Corrigir",
     "print": "Imprimir o passo a passo",
-    "title": "Passo a passo",
     "empty": "Este mapa ainda não tem etapas."
   },
   "edit": {
