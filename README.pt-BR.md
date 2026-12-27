@@ -10,16 +10,21 @@
   <a href="README.md">English</a>
 </p>
 
-![Resultado de uma análise: diagrama BPMN com os detalhes da etapa selecionada](docs/screenshots/result.png)
+![Resultado: diagrama BPMN e o mesmo processo contado passo a passo](docs/screenshots/result.png)
 
 ## O que ele faz
+
+**Comece por um modelo pronto.** Compras, vendas, contratação, contas a pagar, cobrança e atendimento já vêm no app. Cada um faz quatro perguntas, já respondidas com o mais comum, e o passo a passo muda conforme você responde. Não precisa de IA.
+
+**Ou mostre como é hoje:**
 
 1. **Você adiciona o material.** A transcrição da reunião em que as pessoas explicaram como o trabalho é feito (`.vtt`, `.srt`, `.txt`, `.docx`, `.pdf`, `.json` de ferramentas de transcrição), um diagrama existente (`.vsdx`, `.bpmn`, `.drawio`) ou os dois.
 2. **Uma IA mapeia o processo.** Ela lê tudo, reconstrói o processo como ele funciona hoje e o escreve como um modelo BPMN 2.0: raias, tarefas, gateways, eventos, participantes externos e fluxos de mensagem, com os sistemas, documentos, prazos e problemas citados em cada etapa.
 3. **O SuperProcess confere e desenha.** O modelo é verificado contra 25 regras BPMN, corrigido quando necessário e diagramado automaticamente, com raias e fluxos ortogonais.
-4. **Você corrige o que ficou errado.** Clique em uma etapa para mudar o que é feito, quem faz e para onde vai, para acrescentar uma etapa ou pergunta que faltou, ou para excluir. O mapa se redesenha sozinho e toda correção pode ser desfeita. Não precisa de IA nem de conhecer BPMN. Ou escreva o que está errado com as suas palavras, ou responda a uma pergunta que a reunião deixou em aberto: a IA prepara a correção, você compara o mapa antes e depois, e ele só muda se você aceitar.
-5. **Você salva** em Visio, BPMN 2.0, draw.io, SVG, PNG ou PDF.
-6. **Você pede relatórios.** Escolha um ou vários focos (redução de custos, lacunas de compliance, auditabilidade, riscos e controles, proteção de dados, automação e mais 12, ou descreva o seu). Os relatórios são escritos em paralelo e salvos em Word, PDF, HTML ou Markdown.
+4. **Você lê o passo a passo.** Ao lado do mapa, o processo é contado em frases numeradas: quem faz o quê, o que acontece quando a resposta é não e onde termina. Clique em um passo para achá-lo no mapa, ou imprima o passo a passo para a equipe.
+5. **Você corrige o que ficou errado.** Clique em uma etapa para mudar o que é feito, quem faz e para onde vai, para acrescentar uma etapa ou pergunta que faltou, ou para excluir. O mapa se redesenha sozinho e toda correção pode ser desfeita. Não precisa de IA nem de conhecer BPMN. Ou escreva o que está errado com as suas palavras, ou responda a uma pergunta que a reunião deixou em aberto: a IA prepara a correção, você compara o mapa antes e depois, e ele só muda se você aceitar.
+6. **Você salva** em Visio, BPMN 2.0, draw.io, SVG, PNG ou PDF.
+7. **Você pede relatórios.** Escolha um ou vários focos (redução de custos, lacunas de compliance, auditabilidade, riscos e controles, proteção de dados, automação e mais 12, ou descreva o seu). Os relatórios são escritos em paralelo e salvos em Word, PDF, HTML ou Markdown.
 
 | | |
 |---|---|
@@ -46,7 +51,7 @@ cd SuperProcess && npm install
 npm run dev
 ```
 
-Na primeira execução, o SuperProcess pergunta o idioma e guia você até uma IA gratuita: explica o que o Google faz com o material, abre a página onde se pega a chave, confere a chave colada e escolhe o modelo. Reuniões confidenciais têm um caminho próprio, para o Gemini pago ou uma IA no seu computador. Também dá para escolher outra IA, ou pular essa parte e explorar primeiro o processo de exemplo que já vem no app.
+Na primeira execução, o SuperProcess pergunta o idioma e guia você até uma IA gratuita: explica o que o Google faz com o material, abre a página onde se pega a chave, confere a chave colada e escolhe o modelo. Reuniões confidenciais têm um caminho próprio, para o Gemini pago ou uma IA no seu computador. Também dá para escolher outra IA, ou pular essa parte e começar por um modelo pronto ou pelo processo de exemplo que já vem no app.
 
 ## Escolhendo a IA
 

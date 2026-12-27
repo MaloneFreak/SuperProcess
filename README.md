@@ -10,16 +10,21 @@
   <a href="README.pt-BR.md">Português</a>
 </p>
 
-![The result of an analysis: a BPMN diagram with the details of the selected step](docs/screenshots/result.png)
+![The result: a BPMN diagram, and the same process told step by step](docs/screenshots/result.png)
 
 ## What it does
+
+**Start from a ready-made process.** Purchasing, sales, hiring, bills to pay, late payments and complaints come with the app. Each one asks four questions, already answered with what is most common, and the steps change as you answer. This needs no AI.
+
+**Or show how it works today:**
 
 1. **You add material.** A transcript of the meeting where people explained how the work is done (`.vtt`, `.srt`, `.txt`, `.docx`, `.pdf`, speech-to-text `.json`), an existing diagram (`.vsdx`, `.bpmn`, `.drawio`), or both.
 2. **An AI maps the process.** It reads everything, reconstructs the process as it runs today and writes it as a BPMN 2.0 model: lanes, tasks, gateways, events, external parties and message flows, with the systems, documents, durations and pain points mentioned for each step.
 3. **SuperProcess checks and draws it.** The model is checked against 25 BPMN rules, compared rule by rule with what was said in the meeting, corrected where needed, and laid out automatically with swimlanes and orthogonal flows.
-4. **You correct what it got wrong.** Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN. Or write what is wrong in your own words, or answer one of the questions the meeting left open: the AI works out the correction, you compare the map before and after, and it changes only if you accept.
-5. **You save it** as Visio, BPMN 2.0, draw.io, SVG, PNG or PDF.
-6. **You ask for reports.** Pick one or several angles (cost reduction, compliance gaps, auditability, risk and control, data protection, automation and 12 more, or describe your own). The reports are written in parallel and saved as Word, PDF, HTML or Markdown.
+4. **You read it as steps.** Next to the map, the process is told in numbered sentences: who does what, what happens when the answer is no, and where it ends. Click a step to find it on the map, or print the steps for the team.
+5. **You correct what it got wrong.** Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN. Or write what is wrong in your own words, or answer one of the questions the meeting left open: the AI works out the correction, you compare the map before and after, and it changes only if you accept.
+6. **You save it** as Visio, BPMN 2.0, draw.io, SVG, PNG or PDF.
+7. **You ask for reports.** Pick one or several angles (cost reduction, compliance gaps, auditability, risk and control, data protection, automation and 12 more, or describe your own). The reports are written in parallel and saved as Word, PDF, HTML or Markdown.
 
 | | |
 |---|---|
@@ -46,7 +51,7 @@ cd SuperProcess && npm install
 npm run dev
 ```
 
-On first run, SuperProcess asks for a language and guides you to a free AI: it says what Google does with the material, opens the page where you get a key, checks the key you paste and picks the model. Confidential meetings have a way of their own, to paid Gemini or an AI on your computer. You can also choose any other AI, or skip this and explore the built-in sample process first.
+On first run, SuperProcess asks for a language and guides you to a free AI: it says what Google does with the material, opens the page where you get a key, checks the key you paste and picks the model. Confidential meetings have a way of their own, to paid Gemini or an AI on your computer. You can also choose any other AI, or skip this and start from a ready-made process or the built-in sample.
 
 ## Choosing an AI
 

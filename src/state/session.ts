@@ -15,6 +15,7 @@ import type { ProcessModel } from '../core/model/types';
 import type { Report } from '../core/report/types';
 import { newId } from '../lib/util';
 import { sampleModel, sampleTranscript } from '../samples/sample';
+import { answersDocument, buildTemplate, type Answers as TemplateAnswers, type Template } from '../templates';
 import {
   clearAnswers,
   clearHistory,
@@ -35,6 +36,7 @@ export type Route =
   | { name: 'setup' }
   | { name: 'settings' }
   | { name: 'working' }
+  | { name: 'template'; id: string }
   | { name: 'analysis'; id: string };
 
 export interface Failure {
@@ -99,6 +101,7 @@ interface Session {
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   if (path.startsWith('analysis/')) return { name: 'analysis', id: decodeURIComponent(path.slice('analysis/'.length)) };
+  if (path.startsWith('template/')) return { name: 'template', id: decodeURIComponent(path.slice('template/'.length)) };
   if (path === 'settings' || path === 'setup' || path === 'working') return { name: path };
   return { name: 'home' };
 }
@@ -106,6 +109,7 @@ export function parseRoute(hash: string): Route {
 function routeHash(route: Route): string {
   if (route.name === 'home') return '#/';
   if (route.name === 'analysis') return `#/analysis/${encodeURIComponent(route.id)}`;
+  if (route.name === 'template') return `#/template/${encodeURIComponent(route.id)}`;
   return `#/${route.name}`;
 }
 
@@ -426,6 +430,28 @@ export async function openSample(): Promise<void> {
   }
   set({ current: analysis });
   navigate({ name: 'analysis', id });
+}
+
+/** Makes a map from a template and the answers given to its questions, and opens it. */
+export async function openTemplate(template: Template, answers: TemplateAnswers): Promise<void> {
+  const { uiLanguage, diagramFormat } = useSettings.getState();
+  const model = buildTemplate(template, answers, uiLanguage);
+  const analysis: Analysis = {
+    id: newId(),
+    createdAt: new Date().toISOString(),
+    title: model.name,
+    sources: [answersDocument(template, answers, uiLanguage)],
+    userNotes: '',
+    format: diagramFormat,
+    model,
+    repairs: [],
+    aiModel: '',
+    usage: EMPTY_USAGE,
+    reports: [],
+  };
+  await enqueue(() => store(analysis));
+  set({ current: analysis });
+  navigate({ name: 'analysis', id: analysis.id });
 }
 
 const reportControllers = new Map<string, AbortController>();

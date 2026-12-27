@@ -6,6 +6,7 @@ import { HomePage } from './ui/pages/Home';
 import { ResultPage } from './ui/pages/Result';
 import { SettingsPage } from './ui/pages/SettingsPage';
 import { SetupPage } from './ui/pages/Setup';
+import { TemplatePage } from './ui/pages/TemplatePage';
 import { WorkingPage } from './ui/pages/Working';
 import { loadAnswers } from './state/history';
 import { hasWorkAtRisk, navigate, parseRoute, refreshHistory, useSession } from './state/session';
@@ -66,7 +67,7 @@ export function App(): ReactNode {
     <div className="flex min-h-full flex-col">
       {!setup && <Header />}
       <main className="flex-1">
-        <ErrorBoundary key={route.name === 'analysis' ? route.id : route.name} route={route}>
+        <ErrorBoundary key={'id' in route ? route.id : route.name} route={route}>
           {setup ? (
             <SetupPage />
           ) : route.name === 'settings' ? (
@@ -75,6 +76,8 @@ export function App(): ReactNode {
             <WorkingPage />
           ) : route.name === 'analysis' ? (
             <ResultPage id={route.id} />
+          ) : route.name === 'template' ? (
+            <TemplatePage id={route.id} />
           ) : (
             <HomePage />
           )}

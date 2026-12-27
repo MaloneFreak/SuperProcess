@@ -1,5 +1,5 @@
 /** The start screen: add files, choose the output, analyze; history below. */
-import { ArrowRight, CircleAlert, CloudUpload, FileText, MessageSquareText, Play, Sparkles, Trash2, Workflow, X } from 'lucide-react';
+import { ArrowRight, CircleAlert, Clock, CloudUpload, FileText, MessageCircle, MessageSquareText, Play, ReceiptText, ShoppingCart, Sparkles, Tag, Trash2, UserPlus, Workflow, X } from 'lucide-react';
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isConfigured } from '../../ai/registry';
@@ -10,10 +10,43 @@ import { cx } from '../../lib/util';
 import { sampleTranscript } from '../../samples/sample';
 import { navigate, openSample, removeAnalysis, startAnalysis, useSession } from '../../state/session';
 import { DIAGRAM_FORMATS, useSettings } from '../../state/settings';
+import { TEMPLATES, say } from '../../templates';
 import { fileErrorText } from '../errors';
 import { Badge, Button, Card, Field, IconButton, Notice, Spinner, Textarea } from '../components/ui';
 
 const KIND_ICON = { transcript: MessageSquareText, diagram: Workflow, document: FileText };
+
+const TEMPLATE_ICON: Record<string, typeof Workflow> = { purchasing: ShoppingCart, sales: Tag, hiring: UserPlus, payables: ReceiptText, collections: Clock, complaints: MessageCircle };
+
+function TemplateGrid(): ReactNode {
+  const { t } = useTranslation();
+  const language = useSettings((state) => state.uiLanguage);
+  return (
+    <ul aria-label={t('templates.list')} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {TEMPLATES.map((template) => {
+        const Icon = TEMPLATE_ICON[template.id] ?? Workflow;
+        return (
+          <li key={template.id}>
+            <button
+              type="button"
+              data-template={template.id}
+              onClick={() => navigate({ name: 'template', id: template.id })}
+              className="flex h-full w-full items-center gap-3.5 rounded-2xl border border-line bg-panel p-4 text-left shadow-card transition-colors hover:border-accent/50"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <Icon size={22} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold">{say(template.name, language)}</span>
+                <span className="block text-[13px] leading-snug text-muted">{say(template.span, language)}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function FormatPicker({ value, onChange }: { value: DiagramFormat; onChange: (format: DiagramFormat) => void }): ReactNode {
   const { t } = useTranslation();
@@ -83,6 +116,10 @@ export function HomePage(): ReactNode {
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t('home.title')}</h1>
         <p className="mt-1.5 max-w-2xl text-[15px] text-muted">{t('home.subtitle')}</p>
       </div>
+      <TemplateGrid />
+
+      <h2 className="mt-10 text-lg font-semibold">{t('home.ownTitle')}</h2>
+      <p className="mt-1 mb-4 max-w-2xl text-[13.5px] text-muted">{t('home.ownText')}</p>
 
       {!ready && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4" data-testid="demo-banner">
