@@ -62,12 +62,18 @@ export function App(): ReactNode {
     else if (route.name === 'working' && !work) navigate({ name: 'home' });
   }, [onboarded, route.name, work]);
 
+  // A page starts at its top, however far down the one before it was scrolled.
+  const page = 'id' in route ? route.id : route.name;
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [page]);
+
   const setup = route.name === 'setup' || !onboarded;
   return (
     <div className="flex min-h-full flex-col">
       {!setup && <Header />}
       <main className="flex-1">
-        <ErrorBoundary key={'id' in route ? route.id : route.name} route={route}>
+        <ErrorBoundary key={page} route={route}>
           {setup ? (
             <SetupPage />
           ) : route.name === 'settings' ? (

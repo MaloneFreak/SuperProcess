@@ -70,6 +70,15 @@ test('tells the AI that a report is about a template', async ({ page }) => {
   expect(context).toContain('- When does the customer pay? Before the delivery');
 });
 
+test('opens a page at its top on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await setUpWithoutAi(page);
+  await page.getByTestId('open-sample').click();
+  await expect(page.getByTestId('analysis-title')).toBeInViewport();
+  await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test('an unknown template leads back to the start screen', async ({ page }) => {
   await setUpWithoutAi(page);
   await page.goto('/#/template/nothing');
