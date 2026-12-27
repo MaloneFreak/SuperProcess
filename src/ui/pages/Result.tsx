@@ -357,7 +357,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
           {editing ? (
             <input
               autoFocus
@@ -371,7 +371,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
             />
           ) : (
             <h1 className="group flex items-center gap-2 text-2xl font-semibold tracking-tight">
-              <span className="truncate" data-testid="analysis-title">
+              <span className="min-w-0 wrap-anywhere" data-testid="analysis-title">
                 {analysis.title}
               </span>
               <button type="button" aria-label={t('result.rename')} title={t('result.rename')} onClick={() => setEditing(true)} className="rounded-md p-1 text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-fg focus:opacity-100">
