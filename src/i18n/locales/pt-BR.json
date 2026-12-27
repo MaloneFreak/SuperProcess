@@ -134,8 +134,8 @@
     "geminiFree": "No nível gratuito, o Google usa o que você envia para melhorar os produtos dele, e revisores humanos podem ler trechos. Não envie informação confidencial ou pessoal, a menos que a cobrança esteja ativa no projeto da chave."
   },
   "home": {
-    "title": "Mapear um processo",
-    "subtitle": "Adicione a transcrição de uma reunião, anotações ou um diagrama existente. O SuperProcess mapeia o processo em BPMN 2.0 e entrega no formato que você escolher.",
+    "title": "O que você quer organizar?",
+    "subtitle": "Escolha um modelo pronto e deixe do jeito da sua empresa. Não precisa de IA.",
     "dropTitle": "Solte os arquivos aqui ou clique para procurar",
     "dropHint": "Transcrições e documentos: .txt .vtt .srt .docx .pdf .json · Diagramas: .vsdx .bpmn .drawio",
     "dropActive": "Solte para adicionar os arquivos",
@@ -169,7 +169,16 @@
     "fileError": "Não foi possível ler {{name}}: {{message}}",
     "analyzing": "Há uma análise em andamento. Você pode iniciar outra quando ela terminar.",
     "showProgress": "Ver andamento",
-    "unsaved": "Não salva"
+    "unsaved": "Não salva",
+    "ownTitle": "Ou mostre como é hoje",
+    "ownText": "Adicione a transcrição de uma reunião, anotações ou um diagrama existente. A IA lê o material e monta o mapa e o passo a passo."
+  },
+  "templates": {
+    "others": "Outros modelos",
+    "hint": "As respostas já vêm marcadas. Mude só o que for diferente aí.",
+    "preview": "Como vai ficar",
+    "open": "Está certo, ver o mapa",
+    "list": "Modelos prontos"
   },
   "format": {
     "vsdx": "Visio",
@@ -240,8 +249,8 @@
     "otherFormats": "Outros formatos",
     "saved": "{{name}} salvo",
     "rename": "Renomear",
-    "tabOverview": "Visão geral",
-    "tabQuality": "Checagem BPMN",
+    "tabOverview": "Resumo",
+    "tabQuality": "Checagem",
     "tabNotes": "Notas",
     "tabStep": "Etapa",
     "mappedBy": "Mapeado por {{model}}",
@@ -275,7 +284,34 @@
     "unsaved": "Esta análise não está salva: o navegador não conseguiu gravá-la, talvez por falta de espaço em disco. Ela será perdida quando esta página for fechada. Libere espaço e salve de novo, ou baixe os arquivos de que precisa.",
     "storeAgain": "Salvar de novo",
     "stored": "Análise salva no histórico.",
-    "storeFailed": "O navegador ainda não consegue gravar esta análise."
+    "storeFailed": "O navegador ainda não consegue gravar esta análise.",
+    "tabSteps": "Passo a passo"
+  },
+  "story": {
+    "locale": "pt-BR",
+    "start": "Começa quando: {{events}}.",
+    "wait": "Esperar ({{event}})",
+    "decide": "Decidir o caminho",
+    "unnamed": "Etapa sem nome",
+    "if": "Se {{answer}}: {{path}}",
+    "quoted": "“{{text}}”",
+    "noAnswer": "for outra resposta",
+    "happens": "Se acontecer “{{event}}”: {{path}}",
+    "aside": "{{what}} ({{who}})",
+    "then": "; depois, ",
+    "goTo": "ir para o passo {{step}}",
+    "backTo": "voltar ao passo {{step}}",
+    "endsAs": "o processo termina ({{end}})",
+    "ends": "o processo termina",
+    "endHere": "Fim: {{end}}",
+    "open": "falta dizer o que vem depois",
+    "after": "depois, {{goal}}",
+    "parallel": "Daqui em diante, ao mesmo tempo: passos {{steps}}.",
+    "joins": "Só começa quando terminar tudo o que corre ao mesmo tempo.",
+    "hint": "Clique em um passo para ver onde ele fica no mapa.",
+    "fix": "Corrigir",
+    "print": "Imprimir o passo a passo",
+    "empty": "Este mapa ainda não tem etapas."
   },
   "edit": {
     "undo": "Desfazer",

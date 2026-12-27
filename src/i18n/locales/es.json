@@ -134,8 +134,8 @@
     "geminiFree": "En el nivel gratuito, Google usa lo que envías para mejorar sus productos, y revisores humanos pueden leer fragmentos. No envíes información confidencial o personal, salvo que la facturación esté activa en el proyecto de la clave."
   },
   "home": {
-    "title": "Mapear un proceso",
-    "subtitle": "Añade la transcripción de una reunión, notas o un diagrama existente. SuperProcess mapea el proceso en BPMN 2.0 y lo entrega en el formato que elijas.",
+    "title": "¿Qué quieres organizar?",
+    "subtitle": "Elige un modelo listo y adáptalo a tu empresa. No hace falta IA.",
     "dropTitle": "Suelta los archivos aquí o haz clic para buscarlos",
     "dropHint": "Transcripciones y documentos: .txt .vtt .srt .docx .pdf .json · Diagramas: .vsdx .bpmn .drawio",
     "dropActive": "Suelta para añadir los archivos",
@@ -169,7 +169,16 @@
     "fileError": "No se pudo leer {{name}}: {{message}}",
     "analyzing": "Hay un análisis en curso. Podrás iniciar otro cuando termine.",
     "showProgress": "Ver progreso",
-    "unsaved": "Sin guardar"
+    "unsaved": "Sin guardar",
+    "ownTitle": "O muestra cómo es hoy",
+    "ownText": "Añade la transcripción de una reunión, notas o un diagrama existente. La IA lee el material y arma el mapa y el paso a paso."
+  },
+  "templates": {
+    "others": "Otros modelos",
+    "hint": "Las respuestas ya vienen marcadas. Cambia solo lo que sea diferente en tu empresa.",
+    "preview": "Cómo quedará",
+    "open": "Está bien, ver el mapa",
+    "list": "Modelos listos"
   },
   "format": {
     "vsdx": "Visio",
@@ -241,7 +250,7 @@
     "saved": "{{name}} guardado",
     "rename": "Cambiar nombre",
     "tabOverview": "Resumen",
-    "tabQuality": "Revisión BPMN",
+    "tabQuality": "Revisión",
     "tabNotes": "Notas",
     "tabStep": "Paso",
     "mappedBy": "Mapeado por {{model}}",
@@ -275,7 +284,34 @@
     "unsaved": "Este análisis no está guardado: el navegador no pudo almacenarlo, quizá por falta de espacio en disco. Se perderá al cerrar esta página. Libera espacio y guárdalo de nuevo, o descarga los archivos que necesites.",
     "storeAgain": "Guardar de nuevo",
     "stored": "Análisis guardado en el historial.",
-    "storeFailed": "El navegador todavía no puede guardar este análisis."
+    "storeFailed": "El navegador todavía no puede guardar este análisis.",
+    "tabSteps": "Paso a paso"
+  },
+  "story": {
+    "locale": "es",
+    "start": "Empieza cuando: {{events}}.",
+    "wait": "Esperar ({{event}})",
+    "decide": "Decidir el camino",
+    "unnamed": "Paso sin nombre",
+    "if": "Si {{answer}}: {{path}}",
+    "quoted": "“{{text}}”",
+    "noAnswer": "la respuesta es otra",
+    "happens": "Si ocurre “{{event}}”: {{path}}",
+    "aside": "{{what}} ({{who}})",
+    "then": "; después, ",
+    "goTo": "ir al paso {{step}}",
+    "backTo": "volver al paso {{step}}",
+    "endsAs": "el proceso termina ({{end}})",
+    "ends": "el proceso termina",
+    "endHere": "Fin: {{end}}",
+    "open": "falta decir qué viene después",
+    "after": "después, {{goal}}",
+    "parallel": "A partir de aquí, al mismo tiempo: pasos {{steps}}.",
+    "joins": "Empieza solo cuando termina todo lo que va al mismo tiempo.",
+    "hint": "Haz clic en un paso para ver dónde está en el mapa.",
+    "fix": "Corregir",
+    "print": "Imprimir los pasos",
+    "empty": "Este mapa todavía no tiene pasos."
   },
   "edit": {
     "undo": "Deshacer",

@@ -134,8 +134,8 @@
     "geminiFree": "On the free tier, Google uses what you send to improve its products, and human reviewers may read parts of it. Do not send confidential or personal information unless billing is active on the key’s project."
   },
   "home": {
-    "title": "Map a process",
-    "subtitle": "Add a meeting transcript, notes or an existing diagram. SuperProcess maps the process in BPMN 2.0 and delivers it in the format you choose.",
+    "title": "What do you want to organise?",
+    "subtitle": "Pick a ready-made process and make it fit your company. No AI needed.",
     "dropTitle": "Drop files here, or click to browse",
     "dropHint": "Transcripts and documents: .txt .vtt .srt .docx .pdf .json · Diagrams: .vsdx .bpmn .drawio",
     "dropActive": "Drop to add the files",
@@ -169,7 +169,16 @@
     "fileError": "{{name}} could not be read: {{message}}",
     "analyzing": "An analysis is in progress. You can start another one when it finishes.",
     "showProgress": "View progress",
-    "unsaved": "Not saved"
+    "unsaved": "Not saved",
+    "ownTitle": "Or show how it works today",
+    "ownText": "Add a meeting transcript, notes or an existing diagram. The AI reads it and makes the map and the steps."
+  },
+  "templates": {
+    "others": "Other templates",
+    "hint": "The answers are already filled in. Change only what is different in your company.",
+    "preview": "How it will work",
+    "open": "That is right, show the map",
+    "list": "Ready-made processes"
   },
   "format": {
     "vsdx": "Visio",
@@ -240,7 +249,7 @@
     "otherFormats": "Other formats",
     "saved": "{{name}} saved",
     "rename": "Rename",
-    "tabOverview": "Overview",
+    "tabOverview": "Summary",
     "tabQuality": "BPMN check",
     "tabNotes": "Notes",
     "tabStep": "Step",
@@ -275,7 +284,34 @@
     "unsaved": "This analysis is not saved: the browser could not store it, perhaps because the disk is full. It will be lost when this page closes. Free up some space and save again, or download the files you need.",
     "storeAgain": "Save again",
     "stored": "Analysis saved in the history.",
-    "storeFailed": "The browser still cannot store this analysis."
+    "storeFailed": "The browser still cannot store this analysis.",
+    "tabSteps": "Step by step"
+  },
+  "story": {
+    "locale": "en",
+    "start": "Starts when: {{events}}.",
+    "wait": "Wait ({{event}})",
+    "decide": "Decide which way to go",
+    "unnamed": "Unnamed step",
+    "if": "If {{answer}}: {{path}}",
+    "quoted": "“{{text}}”",
+    "noAnswer": "the answer is another one",
+    "happens": "If “{{event}}” happens: {{path}}",
+    "aside": "{{what}} ({{who}})",
+    "then": "; then ",
+    "goTo": "go to step {{step}}",
+    "backTo": "go back to step {{step}}",
+    "endsAs": "the process ends ({{end}})",
+    "ends": "the process ends",
+    "endHere": "End: {{end}}",
+    "open": "what comes next is missing",
+    "after": "then {{goal}}",
+    "parallel": "From here on, at the same time: steps {{steps}}.",
+    "joins": "Starts only when everything that runs at the same time is done.",
+    "hint": "Click a step to see where it is on the map.",
+    "fix": "Correct",
+    "print": "Print the steps",
+    "empty": "This map has no steps yet."
   },
   "edit": {
     "undo": "Undo",

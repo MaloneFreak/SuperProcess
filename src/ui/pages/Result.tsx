@@ -1,5 +1,5 @@
 /** The result of an analysis: diagram, BPMN check, notes, saving and reports. */
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, Printer, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,6 +8,8 @@ import { exportDiagram, type DiagramFormat } from '../../core/export';
 import { layoutProcess } from '../../core/layout/layout';
 import { changedFlows } from '../../core/model/compare';
 import { strandedNodes } from '../../core/model/edit';
+import { tellStory } from '../../core/model/story';
+import { storyPage, storyText } from '../../core/model/storyText';
 import { computeStats } from '../../core/model/stats';
 import type { Repair } from '../../core/model/normalize';
 import { isActivity, type ProcessModel } from '../../core/model/types';
@@ -15,6 +17,8 @@ import { validateModel, type Severity } from '../../core/model/validate';
 import { formatDate } from '../../core/report/document';
 import { renderSvg } from '../../core/render/svg';
 import { DIAGRAM_STYLES, getTheme, type DiagramStyle } from '../../core/render/theme';
+import { translatorFor } from '../../i18n';
+import { printPage } from '../../lib/print';
 import { saveFile } from '../../lib/save';
 import { cx } from '../../lib/util';
 import type { Analysis } from '../../state/history';
@@ -23,10 +27,11 @@ import { DIAGRAM_FORMATS, isDark, useSettings } from '../../state/settings';
 import { CorrectionBar, ProposalPanel, useCorrection } from '../components/Correction';
 import { DiagramViewer } from '../components/DiagramViewer';
 import { ReportsPanel } from '../components/Reports';
+import { StepList } from '../components/StepList';
 import { StepPanel } from '../components/StepPanel';
 import { Badge, Button, Card, Notice, Segmented, Spinner, type Tone } from '../components/ui';
 
-type Tab = 'overview' | 'quality' | 'notes' | 'step';
+type Tab = 'steps' | 'overview' | 'quality' | 'notes' | 'step';
 
 /** What a correction did, with the node types by the names the user knows. */
 function repairText(t: TFunction, { code, params }: Repair): string {
@@ -122,7 +127,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const [missing, setMissing] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
   const [storing, setStoring] = useState(false);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>('steps');
   const [selected, setSelected] = useState<string | null>(null);
   /** What the last correction added. */
   const [fresh, setFresh] = useState<string[]>([]);
@@ -139,7 +144,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     setMissing(false);
     setSelected(null);
     setFresh([]);
-    setTab('overview');
+    setTab('steps');
     if (useSession.getState().current?.id !== id) {
       findAnalysis(id).then(
         (loaded) => {
@@ -257,6 +262,12 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     }
   };
 
+  const print = (): void => {
+    // The words around the steps are in the language of the map.
+    const words = translatorFor(model.language);
+    printPage(storyPage(analysis.title, storyText(tellStory(model), model.language, words), words));
+  };
+
   const storeAgain = async (): Promise<void> => {
     setStoring(true);
     const stored = await storeUnsaved(analysis.id);
@@ -307,6 +318,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const selectedNode = model.nodes.find((node) => node.id === selected);
   const findings = validation.issues.length;
   const tabs: { id: Tab; label: string; badge?: ReactNode }[] = [
+    { id: 'steps', label: t('result.tabSteps') },
     { id: 'overview', label: t('result.tabOverview') },
     {
       id: 'quality',
@@ -345,7 +357,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
           {editing ? (
             <input
               autoFocus
@@ -359,7 +371,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
             />
           ) : (
             <h1 className="group flex items-center gap-2 text-2xl font-semibold tracking-tight">
-              <span className="truncate" data-testid="analysis-title">
+              <span className="min-w-0 wrap-anywhere" data-testid="analysis-title">
                 {analysis.title}
               </span>
               <button type="button" aria-label={t('result.rename')} title={t('result.rename')} onClick={() => setEditing(true)} className="rounded-md p-1 text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-fg focus:opacity-100">
@@ -379,10 +391,13 @@ export function ResultPage({ id }: { id: string }): ReactNode {
           onChange={(value) => settings.update({ diagramStyle: value })}
           options={DIAGRAM_STYLES.map((style) => ({ value: style, label: t(`style.${style}`) }))}
         />
+        <Button onClick={print} icon={<Printer size={16} />} data-testid="print-steps">
+          {t('story.print')}
+        </Button>
         <SaveButton analysis={analysis} onSave={(format) => void save(format)} busy={saving} />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-3 lg:h-[calc(100vh-250px)] lg:min-h-[480px]">
           <div ref={mapBox} className="h-[460px] scroll-mt-16 lg:h-auto lg:min-h-0 lg:flex-1">
             <DiagramViewer
@@ -459,7 +474,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
             />
           ) : (
             <>
-              <div className="flex gap-0.5 overflow-x-auto border-b border-line px-2 pt-2" role="tablist">
+              <div className="flex overflow-x-auto border-b border-line px-1.5 pt-2" role="tablist">
                 {tabs.map((item) => (
                   <button
                     key={item.id}
@@ -469,7 +484,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
                     data-tab={item.id}
                     onClick={() => setTab(item.id)}
                     className={cx(
-                      '-mb-px inline-flex shrink-0 items-center gap-1.5 rounded-t-lg border-b-2 px-2.5 py-2 text-[13px] font-medium whitespace-nowrap',
+                      '-mb-px inline-flex shrink-0 items-center gap-1.5 rounded-t-lg border-b-2 px-2 py-2 text-[13px] font-medium whitespace-nowrap',
                       tab === item.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg',
                     )}
                   >
@@ -481,6 +496,13 @@ export function ResultPage({ id }: { id: string }): ReactNode {
 
               {/* Another tab or step starts at its top. */}
               <div key={tab === 'step' ? `step ${selected}` : tab} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+                {tab === 'steps' && (
+                  <>
+                    <StepList model={model} selected={selected} onSelect={setSelected} onCorrect={() => setTab('step')} />
+                    <p className="text-xs text-faint">{t('story.hint')}</p>
+                  </>
+                )}
+
                 {tab === 'overview' && (
                   <>
                     {model.summary && <p className="text-[13.5px] leading-relaxed text-muted">{model.summary}</p>}
