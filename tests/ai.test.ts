@@ -1088,8 +1088,15 @@ describe('reports', () => {
     const event = `data: ${JSON.stringify({ choices: [{ delta: { content: cut } }] })}\n\n`;
     const provider = new OpenAiCompatibleProvider(config({ baseUrl: 'https://llm.example/v1', apiKey: 'key', model: 'm-1' }));
     const write = () => writeReport(provider, { model, sources: [], userNotes: '', language: 'auto' }, { focusId: 'cost', instructions: '' });
-    mockFetch(() => sse([event]));
+    let asked = 0;
+    mockFetch(() => (asked++, sse([event])));
     await expect(write()).rejects.toMatchObject({ kind: 'network' });
+    expect(asked, 'asked once more before giving up').toBe(2);
+    // A connection that drops once goes unnoticed.
+    const whole = `data: ${JSON.stringify({ choices: [{ delta: { content: answer }, finish_reason: 'stop' }] })}\n\n`;
+    asked = 0;
+    mockFetch(() => sse([asked++ === 0 ? event : whole]));
+    expect((await write()).content.title).toBe('Cost review');
     // The server says it is done, but the JSON never closes.
     mockFetch(() => sse([event, 'data: [DONE]\n\n']));
     await expect(write()).rejects.toMatchObject({ kind: 'truncated' });

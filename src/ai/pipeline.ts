@@ -385,12 +385,12 @@ function stillApplies(repair: Repair, model: ProcessModel): boolean {
   });
 }
 
-/** Models slip now and then; what cannot be used at all is asked for once more. */
+/** Models slip and connections drop now and then; an answer that cannot be used or that broke off is asked for once more. */
 async function twice<T>(ask: () => Promise<T>): Promise<T> {
   try {
     return await ask();
   } catch (error) {
-    if (!(error instanceof AiError) || error.kind !== 'invalidOutput') throw error;
+    if (!(error instanceof AiError) || (error.kind !== 'invalidOutput' && error.kind !== 'network')) throw error;
     return ask();
   }
 }
