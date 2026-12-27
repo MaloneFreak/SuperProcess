@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   canRemove,
+  continueFrom,
   destinations,
   insertQuestion,
   insertStep,
@@ -313,8 +314,8 @@ export function StepPanel({ node, analysis, onCorrect }: { node: ProcessNode; an
   const title = node.name || t(`nodeType.${node.type}`);
   const findings = analysis.reports.flatMap((report) => report.content.findings.filter((finding) => finding.steps.includes(node.id)));
   const set = (fields: Parameters<typeof updateNode>[2]): void => onCorrect((latest) => updateNode(latest, node.id, fields));
-  const lead = (flow: Flow, goal: string): void =>
-    onCorrect((latest) => redirectFlow(latest, flow.id, goal === END ? { end: mapWords(latest)('edit.end') } : { node: goal }));
+  const goalOf = (latest: ProcessModel, goal: string): Goal => (goal === END ? { end: mapWords(latest)('edit.end') } : { node: goal });
+  const lead = (flow: Flow, goal: string): void => onCorrect((latest) => redirectFlow(latest, flow.id, goalOf(latest, goal)));
   const placeName = (flow: Flow): string => destinations(model, node.id).find((place) => place.id === flow.to)?.name ?? '';
 
   const addingFlow = adding && out.find((flow) => flow.id === adding.flow);
@@ -378,6 +379,10 @@ export function StepPanel({ node, analysis, onCorrect }: { node: ProcessNode; an
           </div>
           <Draft label={t('edit.description')} value={node.description} multiline onSave={(description) => set({ description })} testId="step-description" />
         </>
+      )}
+
+      {out.length === 0 && node.type !== 'endEvent' && (
+        <GoalSelect label={t('edit.goesTo')} model={model} from={node.id} value="" onChange={(goal) => onCorrect((latest) => continueFrom(latest, node.id, goalOf(latest, goal)))} testId="goes-to" />
       )}
 
       {out.length === 1 && (

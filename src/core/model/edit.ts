@@ -152,6 +152,17 @@ export function redirectFlow(model: ProcessModel, flowId: string, goal: Goal): P
   });
 }
 
+/** Says what comes after a step where the work stops. */
+export function continueFrom(model: ProcessModel, id: string, goal: Goal): ProcessModel {
+  return edited(model, (draft) => {
+    const node = draft.nodes.find((item) => item.id === id);
+    if (!node || node.type === 'endEvent' || draft.flows.some((flow) => flow.from === id)) return false;
+    if ('node' in goal && (goal.node === id || !canEnter(draft.nodes.find((item) => item.id === goal.node)))) return false;
+    addFlow(draft, id, reach(draft, goal, node.lane));
+    return true;
+  });
+}
+
 /** Puts a step in the middle of a path. */
 export function insertStep(model: ProcessModel, flowId: string, name: string, who: Who): ProcessModel {
   return edited(model, (draft) => {

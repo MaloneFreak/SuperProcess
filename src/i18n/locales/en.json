@@ -21,7 +21,7 @@
     "stepAi": "AI",
     "stepReady": "Ready",
     "welcomeTitle": "Welcome to SuperProcess",
-    "welcomeText": "Turn meeting transcripts and existing diagrams into clean BPMN 2.0 process maps, then into reports that show where to cut cost, close compliance gaps and reduce risk.",
+    "welcomeText": "See on paper how your company works. Start from a ready-made process or the transcript of a meeting, and get the map, the steps and reports that show where to spend less and what can go wrong.",
     "language": "Language",
     "appearance": "Appearance",
     "aiTitle": "Connect an AI",
@@ -250,18 +250,16 @@
     "saved": "{{name}} saved",
     "rename": "Rename",
     "tabOverview": "Summary",
-    "tabQuality": "BPMN check",
-    "tabNotes": "Notes",
     "tabStep": "Step",
     "mappedBy": "Mapped by {{model}}",
     "sources": "Sources",
-    "statActivities": "Activities",
-    "statDecisions": "Decisions",
-    "statLanes": "Lanes",
-    "statHandoffs": "Hand-offs",
+    "statActivities": "Steps",
+    "statDecisions": "Questions along the way",
+    "statLanes": "People and areas",
+    "statHandoffs": "Times it changes hands",
     "statSystems": "Systems",
-    "statLoops": "Rework loops",
-    "statExternals": "External parties",
+    "statLoops": "Loops back to redo work",
+    "statExternals": "Parties outside the company",
     "statIssues": "Steps with issues",
     "qualityScore": "BPMN quality",
     "qualityClean": "No rule violations found.",
@@ -270,13 +268,11 @@
     "severityWarning": "Warning",
     "severityInfo": "Suggestion",
     "repairsTitle": "Corrected automatically",
-    "assumptions": "Assumptions",
-    "openQuestions": "Questions to validate",
     "stepHint": "Click a step on the map to see its details and correct it.",
     "fieldInputs": "Inputs",
     "fieldOutputs": "Outputs",
     "fieldIssues": "Issues",
-    "fieldFindings": "Report findings",
+    "fieldFindings": "What the reports say",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Fit to window",
@@ -313,6 +309,33 @@
     "print": "Print the steps",
     "empty": "This map has no steps yet."
   },
+  "pending": {
+    "title": "To settle",
+    "nothing": "Nothing is missing: this map can be followed from start to end.",
+    "settle": "Settle this",
+    "noName": "step without a name",
+    "question": "The material does not answer this.",
+    "assumptions": "What was assumed. Check that it is true",
+    "bpmn": "See the technical check (BPMN)",
+    "noStart": "When does the process start?",
+    "noStartText": "The map does not show what sets the work in motion.",
+    "noEnd": "When does the process end?",
+    "noEndText": "The map does not show at what point the work is done.",
+    "nothingLeads": "Nothing leads to “{{name}}”",
+    "nothingLeadsText": "When is this done? Lead another step here, or delete it.",
+    "stuck": "The work stops at “{{name}}”",
+    "stuckText": "What happens after this?",
+    "neverEnds": "After “{{name}}”, the process never ends",
+    "neverEndsText": "The map goes round in circles without reaching an end. When is the work done?",
+    "noAnswers": "“{{name}}” has no answers",
+    "noAnswersText": "Which answer leads to which path?",
+    "noQuestion": "The question that parts the paths is missing",
+    "noQuestionText": "The map parts here, but does not say what decides the way.",
+    "severalPaths": "More than one path follows “{{name}}”",
+    "severalPathsText": "When is each one taken, or are they all taken?",
+    "unnamed": "A step has no name",
+    "unnamedText": "What is done there?"
+  },
   "edit": {
     "undo": "Undo",
     "redo": "Redo",
@@ -325,7 +348,7 @@
     "nameMoment": "What happens at this point",
     "who": "Who does it",
     "whoDecides": "Who decides",
-    "whoArea": "Lane",
+    "whoArea": "Person or area",
     "newLane": "Another person or area…",
     "newLaneName": "Name of the person or area",
     "newLanePlaceholder": "E.g. Management board",
@@ -400,7 +423,6 @@
     "legendAfter": "What is new or changed",
     "legendBefore": "What goes or changes",
     "stranded": "Nothing leads to {{steps}} any more. If you accept, connect it again or delete it.",
-    "questionsHint": "The meeting did not settle these points. Your answer corrects the map.",
     "reply": "Answer",
     "laneAdded": "New person or area",
     "laneRenamed": "Person or area corrected",
@@ -454,10 +476,10 @@
     "receiveTask": "Receive task",
     "subProcess": "Sub-process",
     "callActivity": "Call activity",
-    "exclusiveGateway": "Exclusive gateway",
-    "parallelGateway": "Parallel gateway",
-    "inclusiveGateway": "Inclusive gateway",
-    "eventBasedGateway": "Event-based gateway"
+    "exclusiveGateway": "Decision (exclusive gateway)",
+    "parallelGateway": "At the same time (parallel gateway)",
+    "inclusiveGateway": "One or more paths (inclusive gateway)",
+    "eventBasedGateway": "Whatever happens first (event-based gateway)"
   },
   "validation": {
     "noStartEvent": "The process has no start event.",
@@ -509,169 +531,166 @@
   },
   "reports": {
     "title": "Reports",
-    "subtitle": "Choose one or more angles. Each report is written from the process map and your original material, and can be saved on its own.",
-    "choose": "Choose report types",
-    "selected_one": "{{count}} report type selected",
-    "selected_other": "{{count}} report types selected",
-    "catEfficiency": "Efficiency and cost",
-    "catGovernance": "Governance, risk and compliance",
-    "catQuality": "Quality and experience",
-    "catOrganisation": "Organisation and systems",
-    "catDocumentation": "Documentation and strategy",
-    "customName": "Custom focus",
-    "customDescription": "Describe the angle of analysis yourself.",
-    "customPlaceholder": "What should this report analyse? For example: readiness for ISO 9001 certification, or the impact of moving to a shared service centre.",
-    "instructionsLabel": "Extra instructions",
-    "instructionsPlaceholder": "Frameworks to check against (SOX, ISO 27001, LGPD…), the audience, the level of detail…",
+    "subtitle": "The AI reads the map and your material, and writes a report on each theme you pick.",
+    "customName": "Another question",
+    "customDescription": "Write what you want to find out in your own words.",
+    "customPlaceholder": "What do you want to find out? For example: what is missing for the ISO 9001 certificate, or what changes if collections are outsourced.",
+    "instructionsLabel": "Anything else the AI should know",
+    "instructionsPlaceholder": "For example: who will read it, or laws and standards to check against (GDPR, ISO 27001, SOX…)",
     "languageLabel": "Report language",
     "languageAuto": "Same as the diagram",
     "formatLabel": "File format",
-    "generateNone": "Generate report",
-    "generate_one": "Generate {{count}} report",
-    "generate_other": "Generate {{count}} reports",
-    "needAi": "Connect an AI in Settings to generate reports.",
+    "generateNone": "Pick a theme",
+    "generate_one": "Write {{count}} report",
+    "generate_other": "Write {{count}} reports",
+    "needAi": "Connect an AI in Settings to write reports.",
     "queued": "Waiting…",
     "running": "Writing…",
     "failed": "Failed",
     "view": "View",
     "saveAll": "Save all (.zip)",
-    "empty": "No reports yet. Pick the angles that matter and generate them together.",
+    "empty": "No reports yet. Pick one or more themes above.",
     "deleteConfirm": "Delete this report?",
     "writtenBy": "{{model}} · {{date}}",
-    "viewerFindings_one": "{{count}} finding",
-    "viewerFindings_other": "{{count}} findings",
-    "outdated": "Written before the last correction to the map"
+    "viewerFindings_one": "{{count}} point found",
+    "viewerFindings_other": "{{count}} points found",
+    "outdated": "Written before the last correction to the map",
+    "question": "What do you want to find out?",
+    "more": "See {{count}} more themes",
+    "fewer": "See fewer themes"
   },
   "focus": {
     "cost": {
-      "name": "Cost reduction",
-      "description": "Cost drivers, waste and where to save."
+      "name": "Where you can spend less",
+      "description": "Cost reduction: what makes the process expensive and where to save."
     },
     "lean": {
-      "name": "Lean waste analysis",
-      "description": "Value-adding versus non-value-adding work, the eight wastes."
+      "name": "What is done for nothing",
+      "description": "Lean analysis: work that helps neither the customer nor the company."
     },
     "bottlenecks": {
-      "name": "Bottlenecks and lead time",
-      "description": "Where work waits and what sets the total time."
+      "name": "Where the work gets stuck",
+      "description": "Bottlenecks: where people wait and what sets the total time."
     },
     "automation": {
-      "name": "Automation and AI opportunities",
-      "description": "What to automate, how, and what it takes."
+      "name": "What can be automated",
+      "description": "Automation and AI: what a computer can do and what that takes."
     },
     "compliance": {
-      "name": "Compliance gaps",
-      "description": "Requirements versus the process, missing controls and records."
+      "name": "Which rules are not being met",
+      "description": "Compliance: laws and standards compared with what is done today."
     },
     "audit": {
-      "name": "Auditability",
-      "description": "Evidence, approval trails and traceability of each case."
+      "name": "What you can prove later",
+      "description": "Auditability: records, approvals and the history of each case."
     },
     "risk": {
-      "name": "Risk and internal control",
-      "description": "Risk and control matrix, segregation of duties."
+      "name": "What can go wrong",
+      "description": "Risks and controls: mistakes, fraud and what nobody checks."
     },
     "privacy": {
-      "name": "Data protection (LGPD / GDPR)",
-      "description": "Personal data touchpoints, purposes, sharing and retention."
+      "name": "Care with personal data",
+      "description": "GDPR / LGPD: which data is used, by whom and for how long."
     },
     "resilience": {
-      "name": "Continuity and resilience",
-      "description": "Single points of failure and fallbacks."
+      "name": "If someone or something is missing",
+      "description": "Continuity: what stops when a person or a system fails."
     },
     "quality": {
-      "name": "Quality and error-proofing",
-      "description": "Where errors arise, rework loops and prevention."
+      "name": "Where mistakes start",
+      "description": "Quality: what has to be redone and how to prevent it."
     },
     "cx": {
-      "name": "Customer experience",
-      "description": "The process through the customer's eyes."
+      "name": "How the customer sees it",
+      "description": "Customer experience: where they wait, repeat themselves or hear nothing."
     },
     "roles": {
-      "name": "Roles and responsibilities (RACI)",
-      "description": "Who is responsible and accountable, hand-offs and gaps."
+      "name": "Who does what",
+      "description": "Roles and responsibilities (RACI): who does it, who answers for it, and what nobody owns."
     },
     "systems": {
-      "name": "Systems and data",
-      "description": "System landscape, manual re-entry and integration gaps."
+      "name": "The systems and spreadsheets in use",
+      "description": "Systems and data: what is typed twice and what does not connect."
     },
     "kpi": {
-      "name": "KPIs and measurement",
-      "description": "Indicators to manage the process and where the data comes from."
+      "name": "How to tell if it is going well",
+      "description": "Indicators (KPIs): what to measure and where the numbers come from."
     },
     "maturity": {
-      "name": "Process maturity",
-      "description": "Maturity level by dimension and the path to the next level."
+      "name": "How organised it already is",
+      "description": "Maturity: what level the process is at and the next step."
     },
     "sop": {
-      "name": "Process documentation (SOP)",
-      "description": "A procedure a new employee could follow."
+      "name": "A guide for training someone new",
+      "description": "Procedure (SOP): the work explained to someone who has just joined."
     },
     "executive": {
-      "name": "Executive overview",
-      "description": "A balanced health check with the top priorities."
+      "name": "The big picture",
+      "description": "Executive overview: how the process is doing and what to fix first."
     },
     "tobe": {
-      "name": "Redesign proposal (to-be)",
-      "description": "How the process should run, change by change."
+      "name": "How it could work better",
+      "description": "Redesign (to-be): the new process, change by change."
     }
   },
   "report": {
     "process": "Process",
-    "focus": "Focus",
+    "focus": "Theme",
     "date": "Date",
-    "executiveSummary": "Executive summary",
+    "executiveSummary": "In short",
     "score": "Assessment",
     "scoreOutOf": "out of 100",
-    "dimension": "Dimension",
+    "dimension": "Aspect",
     "scoreColumn": "Score",
     "comment": "Comment",
     "keyFigures": "Key figures",
     "figure": "Figure",
     "value": "Value",
-    "basis": "Basis",
-    "processFacts": "Process facts",
+    "basis": "Where it comes from",
+    "processFacts": "The process in numbers",
     "processMap": "Process map",
-    "mapCaption": "Steps with findings are highlighted. The number is the count of findings for the step.",
-    "findings": "Findings",
-    "severity": "Severity",
+    "mapCaption": "The coloured steps have something to improve. The number says how many points we found in each.",
+    "findings": "What we found",
+    "severity": "Seriousness",
     "critical": "Critical",
     "high": "High",
     "medium": "Medium",
     "low": "Low",
     "steps": "Steps",
-    "category": "Category",
-    "evidence": "Evidence",
+    "category": "Subject",
+    "evidence": "How we know",
     "impact": "Impact",
-    "recommendation": "Recommendation",
-    "actionPlan": "Action plan",
+    "recommendation": "What to do",
+    "actionPlan": "What to do, in order",
     "action": "Action",
     "priority": "Priority",
     "effort": "Effort",
     "horizon": "Horizon",
     "addresses": "Addresses",
-    "quickWin": "Quick win",
+    "quickWin": "Now, within weeks",
     "shortTerm": "Up to 3 months",
     "mediumTerm": "3 to 12 months",
     "longTerm": "Over a year",
     "openQuestions": "Open questions",
-    "limitations": "Limitations",
-    "appendix": "Appendix: process steps",
+    "limitations": "What could not be assessed",
+    "appendix": "All the steps of the process",
     "step": "Step",
-    "lane": "Lane",
+    "lane": "Who does it",
     "type": "Type",
     "systems": "Systems",
     "duration": "Duration",
     "disclaimer": "Written by SuperProcess with {{model}} on {{date}}. This analysis was generated by AI from the material provided; review it before acting on it.",
-    "factActivities": "Activities",
-    "factDecisions": "Decision points",
-    "factLanes": "Lanes (roles)",
-    "factHandoffs": "Hand-offs between lanes",
-    "factLoops": "Rework loops",
+    "factActivities": "Steps",
+    "factDecisions": "Questions along the way",
+    "factLanes": "People and areas",
+    "factHandoffs": "Times the work changes hands",
+    "factLoops": "Loops back to redo work",
     "factHuman": "Steps done by people",
     "factAutomated": "Automated steps",
     "factSystems": "Systems in use",
-    "factExternal": "Message exchanges with external parties"
+    "factExternal": "Messages exchanged with outside parties",
+    "happens": "What happens",
+    "why": "Why it matters"
   },
   "settings": {
     "title": "Settings",

@@ -21,7 +21,7 @@
     "stepAi": "IA",
     "stepReady": "Listo",
     "welcomeTitle": "Te damos la bienvenida a SuperProcess",
-    "welcomeText": "Convierte transcripciones de reuniones y diagramas existentes en mapas de procesos BPMN 2.0 bien formateados y, después, en informes que muestran dónde recortar costes, cerrar brechas de cumplimiento y reducir riesgos.",
+    "welcomeText": "Ve sobre el papel cómo trabaja tu empresa. Empieza por un modelo listo o por la transcripción de una reunión, y recibe el mapa, el paso a paso e informes que muestran dónde gastar menos y qué puede salir mal.",
     "language": "Idioma",
     "appearance": "Apariencia",
     "aiTitle": "Conecta una IA",
@@ -250,17 +250,15 @@
     "saved": "{{name}} guardado",
     "rename": "Cambiar nombre",
     "tabOverview": "Resumen",
-    "tabQuality": "Revisión",
-    "tabNotes": "Notas",
     "tabStep": "Paso",
     "mappedBy": "Mapeado por {{model}}",
     "sources": "Fuentes",
-    "statActivities": "Actividades",
-    "statDecisions": "Decisiones",
-    "statLanes": "Carriles",
-    "statHandoffs": "Traspasos",
+    "statActivities": "Pasos",
+    "statDecisions": "Preguntas en el camino",
+    "statLanes": "Personas y áreas",
+    "statHandoffs": "Veces que cambia de manos",
     "statSystems": "Sistemas",
-    "statLoops": "Bucles de retrabajo",
+    "statLoops": "Vueltas para rehacer",
     "statExternals": "Participantes externos",
     "statIssues": "Pasos con problemas",
     "qualityScore": "Calidad BPMN",
@@ -270,13 +268,11 @@
     "severityWarning": "Aviso",
     "severityInfo": "Sugerencia",
     "repairsTitle": "Corregido automáticamente",
-    "assumptions": "Supuestos",
-    "openQuestions": "Preguntas por validar",
     "stepHint": "Haz clic en un paso del mapa para ver los detalles y corregirlo.",
     "fieldInputs": "Entradas",
     "fieldOutputs": "Salidas",
     "fieldIssues": "Problemas",
-    "fieldFindings": "Hallazgos de los informes",
+    "fieldFindings": "Lo que dicen los informes",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "fit": "Ajustar a la ventana",
@@ -313,6 +309,33 @@
     "print": "Imprimir los pasos",
     "empty": "Este mapa todavía no tiene pasos."
   },
+  "pending": {
+    "title": "Por aclarar",
+    "nothing": "No falta nada: este mapa se puede seguir de principio a fin.",
+    "settle": "Aclarar",
+    "noName": "paso sin nombre",
+    "question": "El material no responde a esto.",
+    "assumptions": "Lo que se ha supuesto. Comprueba que es así",
+    "bpmn": "Ver la revisión técnica (BPMN)",
+    "noStart": "Falta decir cuándo empieza el proceso",
+    "noStartText": "El mapa no muestra qué pone en marcha el trabajo.",
+    "noEnd": "Falta decir cuándo termina el proceso",
+    "noEndText": "El mapa no muestra en qué punto el trabajo está hecho.",
+    "nothingLeads": "Nada lleva a “{{name}}”",
+    "nothingLeadsText": "¿Cuándo se hace esto? Dirige otro paso hasta aquí, o elimínalo.",
+    "stuck": "El trabajo se detiene en “{{name}}”",
+    "stuckText": "¿Qué ocurre después de esto?",
+    "neverEnds": "Después de “{{name}}”, el proceso nunca termina",
+    "neverEndsText": "El mapa da vueltas y no llega a un final. ¿Cuándo está hecho el trabajo?",
+    "noAnswers": "“{{name}}” no tiene respuestas",
+    "noAnswersText": "Falta decir qué respuesta lleva a cada camino.",
+    "noQuestion": "Falta la pregunta que separa los caminos",
+    "noQuestionText": "El mapa se divide, pero no dice qué decide el camino.",
+    "severalPaths": "Después de “{{name}}” hay más de un camino",
+    "severalPathsText": "Falta decir cuándo se sigue cada uno, o si se siguen todos.",
+    "unnamed": "Un paso no tiene nombre",
+    "unnamedText": "¿Qué se hace en él?"
+  },
   "edit": {
     "undo": "Deshacer",
     "redo": "Rehacer",
@@ -325,7 +348,7 @@
     "nameMoment": "Qué ocurre en este momento",
     "who": "Quién lo hace",
     "whoDecides": "Quién decide",
-    "whoArea": "Calle",
+    "whoArea": "Persona o área",
     "newLane": "Otra persona o área…",
     "newLaneName": "Nombre de la persona o área",
     "newLanePlaceholder": "Ej.: Dirección",
@@ -400,7 +423,6 @@
     "legendAfter": "Lo que es nuevo o cambió",
     "legendBefore": "Lo que sale o cambia",
     "stranded": "Ya nada lleva hasta {{steps}}. Si aceptas, conéctalo de nuevo o elimínalo.",
-    "questionsHint": "La reunión no aclaró estos puntos. Tu respuesta corrige el mapa.",
     "reply": "Responder",
     "laneAdded": "Persona o área nueva",
     "laneRenamed": "Persona o área corregida",
@@ -454,10 +476,10 @@
     "receiveTask": "Tarea de recepción",
     "subProcess": "Subproceso",
     "callActivity": "Actividad de llamada",
-    "exclusiveGateway": "Compuerta exclusiva",
-    "parallelGateway": "Compuerta paralela",
-    "inclusiveGateway": "Compuerta inclusiva",
-    "eventBasedGateway": "Compuerta basada en eventos"
+    "exclusiveGateway": "Decisión (compuerta exclusiva)",
+    "parallelGateway": "Al mismo tiempo (compuerta paralela)",
+    "inclusiveGateway": "Uno o más caminos (compuerta inclusiva)",
+    "eventBasedGateway": "Lo que ocurra primero (compuerta basada en eventos)"
   },
   "validation": {
     "noStartEvent": "El proceso no tiene evento de inicio.",
@@ -509,169 +531,166 @@
   },
   "reports": {
     "title": "Informes",
-    "subtitle": "Elige uno o varios enfoques. Cada informe se redacta a partir del mapa del proceso y de tu material original, y se puede guardar por separado.",
-    "choose": "Elegir tipos de informe",
-    "selected_one": "{{count}} tipo de informe seleccionado",
-    "selected_other": "{{count}} tipos de informe seleccionados",
-    "catEfficiency": "Eficiencia y costes",
-    "catGovernance": "Gobierno, riesgos y cumplimiento",
-    "catQuality": "Calidad y experiencia",
-    "catOrganisation": "Organización y sistemas",
-    "catDocumentation": "Documentación y estrategia",
-    "customName": "Enfoque personalizado",
-    "customDescription": "Describe tú mismo el ángulo del análisis.",
-    "customPlaceholder": "¿Qué debe analizar este informe? Por ejemplo: la preparación para la certificación ISO 9001 o el impacto de pasar a un centro de servicios compartidos.",
-    "instructionsLabel": "Instrucciones adicionales",
-    "instructionsPlaceholder": "Marcos que hay que comprobar (SOX, ISO 27001, RGPD…), el público, el nivel de detalle…",
+    "subtitle": "La IA lee el mapa y tu material y escribe un informe sobre cada tema que elijas.",
+    "customName": "Otra pregunta",
+    "customDescription": "Escribe con tus palabras lo que quieres descubrir.",
+    "customPlaceholder": "¿Qué quieres descubrir? Por ejemplo: qué falta para obtener el certificado ISO 9001, o qué cambia si se externaliza el cobro.",
+    "instructionsLabel": "Algo más que la IA deba saber",
+    "instructionsPlaceholder": "Por ejemplo: quién lo va a leer, o leyes y normas que comprobar (RGPD, ISO 27001, SOX…)",
     "languageLabel": "Idioma del informe",
     "languageAuto": "El mismo que el diagrama",
     "formatLabel": "Formato del archivo",
-    "generateNone": "Generar informe",
-    "generate_one": "Generar {{count}} informe",
-    "generate_other": "Generar {{count}} informes",
-    "needAi": "Conecta una IA en Ajustes para generar informes.",
+    "generateNone": "Elige un tema",
+    "generate_one": "Escribir {{count}} informe",
+    "generate_other": "Escribir {{count}} informes",
+    "needAi": "Conecta una IA en Ajustes para escribir informes.",
     "queued": "En espera…",
     "running": "Redactando…",
     "failed": "Falló",
     "view": "Ver",
     "saveAll": "Guardar todos (.zip)",
-    "empty": "Aún no hay informes. Elige los enfoques que importan y genéralos de una vez.",
+    "empty": "Aún no hay informes. Elige uno o varios temas arriba.",
     "deleteConfirm": "¿Eliminar este informe?",
     "writtenBy": "{{model}} · {{date}}",
-    "viewerFindings_one": "{{count}} hallazgo",
-    "viewerFindings_other": "{{count}} hallazgos",
-    "outdated": "Escrito antes de la última corrección del mapa"
+    "viewerFindings_one": "{{count}} punto encontrado",
+    "viewerFindings_other": "{{count}} puntos encontrados",
+    "outdated": "Escrito antes de la última corrección del mapa",
+    "question": "¿Qué quieres descubrir?",
+    "more": "Ver otros {{count}} temas",
+    "fewer": "Ver menos temas"
   },
   "focus": {
     "cost": {
-      "name": "Reducción de costes",
-      "description": "Factores de coste, desperdicios y dónde ahorrar."
+      "name": "Dónde se puede gastar menos",
+      "description": "Reducción de costes: qué encarece el proceso y dónde ahorrar."
     },
     "lean": {
-      "name": "Análisis Lean de desperdicios",
-      "description": "Trabajo que aporta valor y que no lo aporta, los ocho desperdicios."
+      "name": "Qué se hace para nada",
+      "description": "Análisis Lean: trabajo que no ayuda ni al cliente ni a la empresa."
     },
     "bottlenecks": {
-      "name": "Cuellos de botella y plazos",
-      "description": "Dónde espera el trabajo y qué determina el plazo total."
+      "name": "Dónde se atasca el trabajo",
+      "description": "Cuellos de botella: dónde se espera y qué determina el plazo total."
     },
     "automation": {
-      "name": "Oportunidades de automatización e IA",
-      "description": "Qué automatizar, cómo y qué hace falta."
+      "name": "Qué se puede automatizar",
+      "description": "Automatización e IA: qué puede hacer el ordenador y qué hace falta."
     },
     "compliance": {
-      "name": "Brechas de cumplimiento",
-      "description": "Requisitos frente al proceso, controles y registros ausentes."
+      "name": "Qué normas faltan por cumplir",
+      "description": "Cumplimiento: leyes y normas comparadas con lo que se hace hoy."
     },
     "audit": {
-      "name": "Auditabilidad",
-      "description": "Evidencias, rastro de aprobaciones y trazabilidad de cada caso."
+      "name": "Qué se puede demostrar después",
+      "description": "Auditoría: registros, aprobaciones y el historial de cada caso."
     },
     "risk": {
-      "name": "Riesgos y control interno",
-      "description": "Matriz de riesgos y controles, segregación de funciones."
+      "name": "Qué puede salir mal",
+      "description": "Riesgos y controles: errores, fraudes y lo que falta comprobar."
     },
     "privacy": {
-      "name": "Protección de datos (RGPD / LGPD)",
-      "description": "Puntos de contacto con datos personales, finalidades, cesiones y conservación."
+      "name": "Cuidado con los datos personales",
+      "description": "RGPD / LGPD: qué datos se usan, quién los usa y por cuánto tiempo."
     },
     "resilience": {
-      "name": "Continuidad y resiliencia",
-      "description": "Puntos únicos de fallo y alternativas."
+      "name": "Si falta alguien o algo",
+      "description": "Continuidad: qué se detiene cuando falla una persona o un sistema."
     },
     "quality": {
-      "name": "Calidad y prevención de errores",
-      "description": "Dónde nacen los errores, bucles de retrabajo y prevención."
+      "name": "Dónde nacen los errores",
+      "description": "Calidad: qué hay que rehacer y cómo evitarlo."
     },
     "cx": {
-      "name": "Experiencia del cliente",
-      "description": "El proceso visto con los ojos del cliente."
+      "name": "Cómo lo ve el cliente",
+      "description": "Experiencia del cliente: dónde espera, repite o se queda sin respuesta."
     },
     "roles": {
-      "name": "Roles y responsabilidades (RACI)",
-      "description": "Quién ejecuta y quién responde, traspasos y lagunas."
+      "name": "Quién hace qué",
+      "description": "Roles y responsabilidades (RACI): quién lo hace, quién responde y qué quedó sin dueño."
     },
     "systems": {
-      "name": "Sistemas y datos",
-      "description": "Mapa de sistemas, recaptura manual y fallos de integración."
+      "name": "Los sistemas y hojas de cálculo usados",
+      "description": "Sistemas y datos: qué se teclea dos veces y qué no está conectado."
     },
     "kpi": {
-      "name": "KPI y medición",
-      "description": "Indicadores para gestionar el proceso y de dónde salen los datos."
+      "name": "Cómo saber si va bien",
+      "description": "Indicadores (KPI): qué medir y de dónde sacar los números."
     },
     "maturity": {
-      "name": "Madurez del proceso",
-      "description": "Nivel de madurez por dimensión y el camino al siguiente nivel."
+      "name": "Lo organizado que ya está",
+      "description": "Madurez: en qué nivel está el proceso y el siguiente paso."
     },
     "sop": {
-      "name": "Documentación del proceso (SOP)",
-      "description": "Un procedimiento que una persona recién incorporada podría seguir."
+      "name": "Manual para formar a alguien nuevo",
+      "description": "Procedimiento (SOP): el trabajo explicado a quien acaba de llegar."
     },
     "executive": {
-      "name": "Visión ejecutiva",
-      "description": "Un diagnóstico equilibrado con las principales prioridades."
+      "name": "Una visión general",
+      "description": "Visión ejecutiva: cómo está el proceso y qué resolver primero."
     },
     "tobe": {
-      "name": "Propuesta de rediseño (to-be)",
-      "description": "Cómo debería funcionar el proceso, cambio a cambio."
+      "name": "Cómo podría funcionar mejor",
+      "description": "Rediseño (to-be): el proceso nuevo, cambio a cambio."
     }
   },
   "report": {
     "process": "Proceso",
-    "focus": "Enfoque",
+    "focus": "Tema",
     "date": "Fecha",
-    "executiveSummary": "Resumen ejecutivo",
+    "executiveSummary": "En resumen",
     "score": "Valoración",
     "scoreOutOf": "de 100",
-    "dimension": "Dimensión",
+    "dimension": "Aspecto",
     "scoreColumn": "Nota",
     "comment": "Comentario",
     "keyFigures": "Cifras clave",
     "figure": "Indicador",
     "value": "Valor",
-    "basis": "Base",
-    "processFacts": "Datos del proceso",
+    "basis": "De dónde sale",
+    "processFacts": "El proceso en números",
     "processMap": "Mapa del proceso",
-    "mapCaption": "Los pasos con hallazgos aparecen resaltados. El número indica cuántos hallazgos tiene el paso.",
-    "findings": "Hallazgos",
+    "mapCaption": "Los pasos de color tienen algo que mejorar. El número indica cuántos puntos encontramos en cada uno.",
+    "findings": "Lo que encontramos",
     "severity": "Gravedad",
     "critical": "Crítico",
     "high": "Alto",
     "medium": "Medio",
     "low": "Bajo",
     "steps": "Pasos",
-    "category": "Categoría",
-    "evidence": "Evidencia",
+    "category": "Asunto",
+    "evidence": "Cómo lo sabemos",
     "impact": "Impacto",
-    "recommendation": "Recomendación",
-    "actionPlan": "Plan de acción",
+    "recommendation": "Qué hacer",
+    "actionPlan": "Qué hacer, en orden",
     "action": "Acción",
     "priority": "Prioridad",
     "effort": "Esfuerzo",
     "horizon": "Plazo",
     "addresses": "Resuelve",
-    "quickWin": "Mejora rápida",
+    "quickWin": "Ya, en pocas semanas",
     "shortTerm": "Hasta 3 meses",
     "mediumTerm": "De 3 a 12 meses",
     "longTerm": "Más de un año",
     "openQuestions": "Preguntas abiertas",
-    "limitations": "Limitaciones",
-    "appendix": "Apéndice: pasos del proceso",
+    "limitations": "Lo que no se pudo evaluar",
+    "appendix": "Todos los pasos del proceso",
     "step": "Paso",
-    "lane": "Carril",
+    "lane": "Quién lo hace",
     "type": "Tipo",
     "systems": "Sistemas",
     "duration": "Duración",
     "disclaimer": "Redactado por SuperProcess con {{model}} el {{date}}. Este análisis fue generado por IA a partir del material aportado; revísalo antes de actuar en consecuencia.",
-    "factActivities": "Actividades",
-    "factDecisions": "Puntos de decisión",
-    "factLanes": "Carriles (roles)",
-    "factHandoffs": "Traspasos entre carriles",
-    "factLoops": "Bucles de retrabajo",
+    "factActivities": "Pasos",
+    "factDecisions": "Preguntas en el camino",
+    "factLanes": "Personas y áreas",
+    "factHandoffs": "Veces que el trabajo cambia de manos",
+    "factLoops": "Vueltas para rehacer",
     "factHuman": "Pasos realizados por personas",
     "factAutomated": "Pasos automatizados",
     "factSystems": "Sistemas en uso",
-    "factExternal": "Intercambios de mensajes con participantes externos"
+    "factExternal": "Mensajes intercambiados con externos",
+    "happens": "Qué ocurre",
+    "why": "Por qué importa"
   },
   "settings": {
     "title": "Ajustes",

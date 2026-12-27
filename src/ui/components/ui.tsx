@@ -1,6 +1,7 @@
 /** Small, themed building blocks shared by every screen. */
 import { LoaderCircle, X } from 'lucide-react';
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cx } from '../../lib/util';
 
 export function Logo({ size = 28 }: { size?: number }): ReactNode {
@@ -241,6 +242,27 @@ export function Notice({ tone, children, icon }: { tone: Tone; children: ReactNo
     <div className={cx('flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13px] leading-relaxed', BADGE_TONE[tone])}>
       {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
       <div className="min-w-0 flex-1 text-fg">{children}</div>
+    </div>
+  );
+}
+
+export function ListBlock({ title, items }: { title: string; items: string[] }): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <h3 className="mb-1.5 text-[13px] font-semibold">{title}</h3>
+      {items.length === 0 ? (
+        <p className="text-[13px] text-faint">{t('common.none')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {items.map((item, i) => (
+            <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-muted">
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

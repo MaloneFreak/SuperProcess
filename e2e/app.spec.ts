@@ -35,7 +35,10 @@ test('first run without an AI: the sample process, BPMN check, step details, the
   expect(name.x).toBeGreaterThan(frame.x);
   expect(name.x + name.width).toBeLessThan(frame.x + frame.width);
 
-  await page.locator('[data-tab=quality]').click();
+  await page.locator('[data-tab=pending]').click();
+  await expect(page.getByTestId('pending-point')).toHaveCount(3);
+  await expect(page.getByTestId('bpmn-score')).toBeHidden();
+  await page.getByTestId('bpmn-check').locator('summary').click();
   await expect(page.getByTestId('bpmn-score')).toHaveText('99');
 
   // Clicking a step in the diagram shows what the meeting said about it.
@@ -122,9 +125,8 @@ test('writes several reports at once, shows them and saves them', async ({ page 
   await page.getByTestId('analyze').click();
   await expect(page.getByTestId('analysis-title')).toBeVisible({ timeout: 20_000 });
 
-  await page.getByTestId('focus-picker').click();
+  await page.getByTestId('more-focuses').click();
   for (const focus of ['cost', 'compliance', 'audit']) await page.locator(`[data-focus=${focus}]`).click();
-  await page.keyboard.press('Escape');
   await page.getByTestId('generate-reports').click();
   await expect(page.getByTestId('report-row')).toHaveCount(3, { timeout: 30_000 });
   await expect(page.getByTestId('report-job')).toHaveCount(0);
@@ -140,9 +142,9 @@ test('writes several reports at once, shows them and saves them', async ({ page 
   expect(contexts.size).toBe(1);
   expect([...contexts][0]).toContain('<process_model>');
 
-  await page.getByTestId('report-row').filter({ hasText: 'Cost reduction' }).getByRole('button', { name: 'View' }).click();
+  await page.getByTestId('report-row').filter({ hasText: 'Where you can spend less' }).getByRole('button', { name: 'View' }).click();
   const view = page.getByTestId('report-view');
-  await expect(view).toContainText('Executive summary');
+  await expect(view).toContainText('In short');
   await expect(view.locator('.finding')).toHaveCount(5);
   await expect(view.locator('.map svg')).toBeVisible();
 
@@ -161,9 +163,9 @@ test('writes several reports at once, shows them and saves them', async ({ page 
 
   const zip = await download(page, () => page.getByTestId('save-all').click());
   expect(Object.keys(unzipSync(new Uint8Array(zip.bytes))).sort()).toEqual([
-    'Supplier invoice payment - Auditability.docx',
-    'Supplier invoice payment - Compliance gaps.docx',
-    'Supplier invoice payment - Cost reduction.docx',
+    'Supplier invoice payment - What you can prove later.docx',
+    'Supplier invoice payment - Where you can spend less.docx',
+    'Supplier invoice payment - Which rules are not being met.docx',
   ]);
 
   // Findings show up on the step they refer to.

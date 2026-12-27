@@ -86,13 +86,21 @@ test('adds somebody new, deletes a step and a question, and leaves nothing hangi
   await page.getByTestId('remove-step').click();
   await page.getByTestId('keep-path').getByRole('button', { name: /^Yes:/ }).click();
   await expect(step(page, 't4')).toHaveCount(0);
-  await page.locator('[data-tab=quality]').click();
+  await page.locator('[data-tab=pending]').click();
+  await page.getByTestId('bpmn-check').locator('summary').click();
   await expect(page.getByTestId('bpmn-score')).toHaveText('99');
 
   // A path led past a step leaves the step to be connected again, and says so.
   await step(page, 't1').click();
   await page.getByTestId('goes-to').selectOption({ label: 'Match invoice, PO and receipt' });
   await expect(page.getByTestId('toast').last()).toContainText('Nothing leads to');
+
+  // It is also on the list of what is still missing, which leads to the step.
+  await page.locator('[data-tab=pending]').click();
+  const point = page.getByTestId('pending-point').first();
+  await expect(point).toContainText('Nothing leads to “PO number on invoice?');
+  await point.getByTestId('settle').click();
+  await expect(page.getByTestId('step-name')).toBeVisible();
 });
 
 test('says which reports were written before a correction', async ({ page }) => {
@@ -101,9 +109,7 @@ test('says which reports were written before a correction', async ({ page }) => 
   await page.getByTestId('use-sample').click();
   await page.getByTestId('analyze').click();
   await expect(nodes(page)).toHaveCount(24, { timeout: 20_000 });
-  await page.getByTestId('focus-picker').click();
   await page.locator('[data-focus]').first().click();
-  await page.keyboard.press('Escape');
   await page.getByTestId('generate-reports').click();
   await expect(page.getByTestId('report-row')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByTestId('report-outdated')).toHaveCount(0);
