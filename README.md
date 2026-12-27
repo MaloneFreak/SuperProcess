@@ -45,7 +45,7 @@ cd SuperProcess && npm install
 npm run dev
 ```
 
-On first run, SuperProcess asks for a language and an AI connection. You can skip the AI and explore the built-in sample process first.
+On first run, SuperProcess asks for a language and guides you to a free AI: it says what Google does with the material, opens the page where you get a key, checks the key you paste and picks the model. Confidential meetings have a way of their own, to paid Gemini or an AI on your computer. You can also choose any other AI, or skip this and explore the built-in sample process first.
 
 ## Choosing an AI
 
@@ -56,10 +56,11 @@ SuperProcess has no server of its own. Your files go from your device straight t
 | Provider | Notes |
 |---|---|
 | **Anthropic Claude** (recommended) | `claude-opus-5-5` by default; Fable 5.2, Sonnet 5.5 and Haiku 5.5 can be selected. Uses structured output, adaptive thinking and prompt caching: when several reports are generated, the sources are sent once and read from the cache by the others. |
-| OpenAI, Google Gemini, OpenRouter | The model list is read from your account. |
+| **Google Gemini** (free tier) | Flash-Lite by default, which the free tier includes with a daily limit. **On the free tier, Google uses what you send to improve its products and human reviewers may read it**, so do not send confidential or personal information; with billing active on the key's project it is not used that way. In the European Economic Area, Switzerland and the United Kingdom, Google's [terms](https://ai.google.dev/gemini-api/terms) only allow the paid tier. |
+| OpenAI, OpenRouter | The model list is read from your account. |
 | Any OpenAI-compatible endpoint | Give its address and, if needed, a key. |
 
-You need an API key from the provider; usage is billed by them.
+You need an API key from the provider. Apart from free tiers, usage is billed by them.
 
 ### Local (private, free)
 

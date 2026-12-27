@@ -96,6 +96,7 @@ test('maps a process with a local AI, saves it and keeps it after a restart', as
   try {
     const { app, page } = await launch();
     await page.getByTestId('setup-next').click();
+    await page.getByTestId('ai-other').click();
     await page.getByRole('button', { name: /Local AI/ }).click();
     await page.getByRole('textbox').first().fill(ollama.url);
     await expect(page.getByText('Ollama 0.12.6 is running.')).toBeVisible();
@@ -142,8 +143,10 @@ test('opens links in the system browser, not in the app', async () => {
     };
   });
   await page.getByTestId('setup-next').click();
-  await page.getByRole('link', { name: 'Get an API key' }).click();
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://platform.claude.com/settings/keys']);
+  await page.getByTestId('free-ai-understood').check();
+  await page.getByTestId('free-ai-continue').click();
+  await page.getByRole('link', { name: 'Open Google’s page' }).click();
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://aistudio.google.com/apikey']);
   expect(app.windows()).toHaveLength(1);
   expect(page.url()).toMatch(/^app:\/\/superprocess\//);
 });

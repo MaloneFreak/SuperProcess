@@ -1,6 +1,6 @@
 /** The AI connection form, used by the first-run setup and by Settings. */
 import { Check, CircleAlert, Cloud, Cpu, Download, ExternalLink, Eye, KeyRound, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OllamaProvider, detectOllama } from '../../ai/providers/ollama';
 import { LOCAL_MODELS, createProvider, defaultConfig, isConfigured, providerInfo, suggestModel } from '../../ai/registry';
@@ -38,6 +38,30 @@ function ModeCard({ active, icon, title, text, onClick }: { active: boolean; ico
   );
 }
 
+/** A field for a secret, hidden until the user asks to see it. */
+export function KeyInput({ value, onChange, ...rest }: { value: string; onChange: (key: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>): ReactNode {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <KeyRound size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+      <TextInput
+        {...rest}
+        type={shown ? 'text' : 'password'}
+        value={value}
+        placeholder={t('ai.apiKeyPlaceholder')}
+        onChange={(e) => onChange(e.target.value.trim())}
+        className="pr-10 pl-9 font-mono"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <button type="button" aria-label={t('ai.showKey')} title={t('ai.showKey')} onClick={() => setShown(!shown)} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-faint hover:text-fg">
+        <Eye size={15} />
+      </button>
+    </div>
+  );
+}
+
 export function AiConfig({ value, onChange }: { value: ProviderConfig; onChange: (config: ProviderConfig) => void }): ReactNode {
   const { t } = useTranslation();
   const remembered = useSettings((state) => state.aiByProvider);
@@ -47,7 +71,6 @@ export function AiConfig({ value, onChange }: { value: ProviderConfig; onChange:
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [test, setTest] = useState<TestState>({ status: 'idle' });
-  const [showKey, setShowKey] = useState(false);
   const [customModel, setCustomModel] = useState(false);
 
   const patch = (change: Partial<ProviderConfig>): void => {
@@ -140,22 +163,14 @@ export function AiConfig({ value, onChange }: { value: ProviderConfig; onChange:
                 </>
               }
             >
-              <div className="relative">
-                <KeyRound size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-                <TextInput
-                  type={showKey ? 'text' : 'password'}
-                  value={value.apiKey}
-                  placeholder={t('ai.apiKeyPlaceholder')}
-                  onChange={(e) => patch({ apiKey: e.target.value.trim() })}
-                  className="pr-10 pl-9 font-mono"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <button type="button" aria-label={t('ai.showKey')} title={t('ai.showKey')} onClick={() => setShowKey(!showKey)} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-faint hover:text-fg">
-                  <Eye size={15} />
-                </button>
-              </div>
+              <KeyInput value={value.apiKey} onChange={(apiKey) => patch({ apiKey })} />
             </Field>
+          )}
+
+          {value.provider === 'gemini' && (
+            <Notice tone="warn" icon={<CircleAlert size={16} className="text-warn" />}>
+              {t('ai.geminiFree')}
+            </Notice>
           )}
 
           <Field label={t('ai.model')}>

@@ -232,6 +232,7 @@ test('connects a local model through Ollama and downloads one', async ({ page })
 
   await page.goto('/');
   await page.getByTestId('setup-next').click();
+  await page.getByTestId('ai-other').click();
   await page.getByRole('button', { name: /Local AI/ }).click();
   await expect(page.getByText('Ollama 0.12.6 is running.')).toBeVisible();
   await expect(page.getByText('gemma3:4b', { exact: true })).toBeVisible();

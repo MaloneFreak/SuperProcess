@@ -141,6 +141,7 @@ test('an analysis that failed goes on from where it stopped, also after a reload
   });
   await page.goto('/');
   await page.getByTestId('setup-next').click();
+  await page.getByTestId('ai-other').click();
   await page.getByRole('button', { name: /Local AI/ }).click();
   await expect(page.getByText('gemma3:4b', { exact: true }).first()).toBeVisible();
   await page.getByTestId('setup-next').click();
