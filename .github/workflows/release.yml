@@ -7,12 +7,25 @@ name: Build the desktop apps
 # - Or push such a tag from the command line: the files go to a new draft
 #   release, to review and publish.
 # - Or run the workflow by hand: the files are kept as workflow artifacts,
-#   without a release.
+#   without a release. Give the tag of a release to attach them to it instead,
+#   for example when GitHub had no machine for one of the systems.
+#
+# The Mac files, for Intel and Apple silicon, are built on an Intel machine:
+# the Apple silicon ones of GitHub were often all taken.
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the files to, such as v0.3.0 (empty for none)
+        type: string
+      system:
+        description: System to build for
+        type: choice
+        options: [all, windows-latest, macos-15-intel, ubuntu-latest]
+        default: all
 
 permissions:
   contents: write
@@ -23,10 +36,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: ${{ fromJSON((inputs.system || 'all') == 'all' && '["windows-latest", "macos-15-intel", "ubuntu-latest"]' || format('["{0}"]', inputs.system)) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -52,7 +67,7 @@ jobs:
     needs: build
     # When GitHub has no machine free for one system, the others still get their
     # files; running the failed job again adds the rest.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.tag) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -61,9 +76,11 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
+          ASKED_TAG: ${{ inputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+          TAG="${ASKED_TAG:-$GITHUB_REF_NAME}"
+          if [ -n "$ASKED_TAG" ] || gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "SuperProcess $GITHUB_REF_NAME"
+            gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "SuperProcess $TAG"
           fi
