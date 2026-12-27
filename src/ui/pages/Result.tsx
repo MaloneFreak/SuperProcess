@@ -3,8 +3,10 @@ import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, Red
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { isConfigured } from '../../ai/registry';
 import { exportDiagram, type DiagramFormat } from '../../core/export';
 import { layoutProcess } from '../../core/layout/layout';
+import { changedFlows } from '../../core/model/compare';
 import { strandedNodes } from '../../core/model/edit';
 import { computeStats } from '../../core/model/stats';
 import type { Repair } from '../../core/model/normalize';
@@ -18,6 +20,7 @@ import { cx } from '../../lib/util';
 import type { Analysis } from '../../state/history';
 import { editMap, findAnalysis, navigate, stepThroughEdits, storeUnsaved, toast, updateAnalysis, useSession } from '../../state/session';
 import { DIAGRAM_FORMATS, isDark, useSettings } from '../../state/settings';
+import { CorrectionBar, ProposalPanel, useCorrection } from '../components/Correction';
 import { DiagramViewer } from '../components/DiagramViewer';
 import { ReportsPanel } from '../components/Reports';
 import { StepPanel } from '../components/StepPanel';
@@ -123,6 +126,10 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const [selected, setSelected] = useState<string | null>(null);
   /** What the last correction added. */
   const [fresh, setFresh] = useState<string[]>([]);
+  /** The version of the map shown while a correction waits for an answer, and the step to look at. */
+  const [comparing, setComparing] = useState<'before' | 'after'>('after');
+  const [shown, setShown] = useState<string | null>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const analysis = current?.id === id ? current : null;
@@ -151,25 +158,44 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   }, [id]);
 
   const model = analysis?.model;
+  const correction = useCorrection(id, model);
+  const { proposal } = correction;
   const layout = useMemo(() => (model ? layoutProcess(model) : null), [model]);
   const validation = useMemo(() => (model ? validateModel(model) : null), [model]);
   const stats = useMemo(() => (model ? computeStats(model) : null), [model]);
   const dark = isDark(settings.theme);
   const theme = getTheme(settings.diagramStyle, dark);
-  const svg = useMemo(
-    () =>
-      model && layout
-        ? renderSvg(model, layout, {
-            theme,
-            interactive: true,
-            highlights: {
-              ...(selected ? { [selected]: { color: dark ? '#818cf8' : '#4f46e5' } } : {}),
-              ...Object.fromEntries(fresh.map((nodeId) => [nodeId, { color: dark ? '#4ade80' : '#15803d' }])),
-            },
-          })
-        : '',
-    [model, layout, theme, selected, fresh, dark],
-  );
+  const proposed = useMemo(() => (proposal ? layoutProcess(proposal.model) : null), [proposal]);
+  // What the correction does, on the map as it would be and as it is.
+  const marks = useMemo(() => {
+    if (!model || !proposal) return null;
+    const list = proposal.differences;
+    const changed = list.flatMap((item) => (item.kind === 'renamed' || item.kind === 'moved' || item.kind === 'duration' || item.kind === 'details' ? [item.node.id] : []));
+    return {
+      after: [...changed, ...list.flatMap((item) => (item.kind === 'added' ? [item.node.id] : [])), ...changedFlows(proposal.model, model)],
+      before: [...changed, ...list.flatMap((item) => (item.kind === 'removed' ? [item.node.id] : [])), ...changedFlows(model, proposal.model)],
+    };
+  }, [model, proposal]);
+  useEffect(() => {
+    if (!proposal) return;
+    setComparing('after');
+    setSelected(null);
+    setFresh([]);
+    const first = proposal.differences.find((item) => item.kind === 'added') ?? proposal.differences.find((item) => 'node' in item && item.kind !== 'removed');
+    setShown(first && 'node' in first ? first.node.id : (proposal.differences.flatMap((item) => ('path' in item ? [item.path.from.id] : []))[0] ?? null));
+  }, [proposal]);
+  const old = !proposal || comparing === 'before';
+  const map = old ? model : proposal.model;
+  const mapLayout = old ? layout : proposed;
+  const svg = useMemo(() => {
+    if (!map || !mapLayout) return '';
+    const green = { color: dark ? '#4ade80' : '#15803d' };
+    const red = { color: dark ? '#f87171' : '#c2271f' };
+    const highlights = marks
+      ? Object.fromEntries(marks[comparing].map((item) => [item, comparing === 'after' ? green : red]))
+      : { ...(selected ? { [selected]: { color: dark ? '#818cf8' : '#4f46e5' } } : {}), ...Object.fromEntries(fresh.map((nodeId) => [nodeId, green])) };
+    return renderSvg(map, mapLayout, { theme, interactive: true, highlights });
+  }, [map, mapLayout, theme, selected, fresh, dark, marks, comparing]);
 
   const canUndo = (edits?.past.length ?? 0) > 0;
   const canRedo = (edits?.future.length ?? 0) > 0;
@@ -188,11 +214,12 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       const key = event.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
+      if (proposal) return;
       step(key === 'y' || event.shiftKey ? 'redo' : 'undo');
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [step]);
+  }, [step, proposal]);
 
   const cutOff = analysis?.repairs.some((repair) => repair.code === 'answerCutOff');
   const corrections = analysis?.repairs.filter((repair) => repair.code !== 'answerCutOff') ?? [];
@@ -210,7 +237,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
       </div>
     );
   }
-  if (!analysis || !model || !layout || !validation || !stats) {
+  if (!analysis || !model || !layout || !map || !mapLayout || !validation || !stats) {
     return (
       <div className="flex justify-center py-24">
         <Spinner size={28} />
@@ -250,7 +277,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     setSelected(nodeId);
     if (nodeId) setTab('step');
   };
-  const correct = async (change: (model: ProcessModel) => ProcessModel, done?: 'added' | 'removed'): Promise<void> => {
+  const correct = async (change: (model: ProcessModel) => ProcessModel, done?: 'added' | 'removed' | 'accepted'): Promise<void> => {
     let result;
     try {
       result = await editMap(analysis.id, change);
@@ -270,8 +297,13 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     const loose = new Set(strandedNodes(result.before).map((node) => node.id));
     const stranded = strandedNodes(result.after).find((node) => !loose.has(node.id) && node.name);
     if (stranded) toast(t('edit.strandedToast', { node: stranded.name }), 'error');
-    else if (done) toast(t(done === 'added' ? 'edit.added' : 'edit.removed'));
+    else if (done) toast(t(done === 'accepted' ? 'correct.accepted' : done === 'added' ? 'edit.added' : 'edit.removed'));
   };
+  const accept = (): void => {
+    void correct(correction.accepted, 'accepted');
+    correction.clear();
+  };
+  const ready = isConfigured(settings.ai);
   const selectedNode = model.nodes.find((node) => node.id === selected);
   const findings = validation.issues.length;
   const tabs: { id: Tab; label: string; badge?: ReactNode }[] = [
@@ -350,124 +382,190 @@ export function ResultPage({ id }: { id: string }): ReactNode {
         <SaveButton analysis={analysis} onSave={(format) => void save(format)} busy={saving} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="h-[460px] lg:h-[calc(100vh-250px)] lg:min-h-[480px]">
-          <DiagramViewer svg={svg} width={layout.width} height={layout.height} background={theme.background} onSelect={select} reveal={selected ? layout.nodes[selected] : undefined}>
-            {fresh.length > 0 ? (
-              <span className="absolute top-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] bg-ok-soft px-3 text-[13px] font-medium text-ok" data-testid="fresh">
-                <span className="h-3 w-3 rounded border-2 border-ok" />
-                {t('edit.fresh')}
-              </span>
-            ) : (
-              !selected && (
-                <span className="pointer-events-none absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-panel px-3 text-[13px] text-muted shadow-card">
-                  <Pencil size={14} />
-                  {t('edit.clickHint')}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex flex-col gap-3 lg:h-[calc(100vh-250px)] lg:min-h-[480px]">
+          <div ref={mapBox} className="h-[460px] scroll-mt-16 lg:h-auto lg:min-h-0 lg:flex-1">
+            <DiagramViewer
+              svg={svg}
+              width={mapLayout.width}
+              height={mapLayout.height}
+              background={theme.background}
+              onSelect={proposal ? undefined : select}
+              reveal={mapLayout.nodes[(proposal ? shown : selected) ?? '']}
+            >
+              {proposal ? (
+                <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+                  <Segmented<'before' | 'after'>
+                    label={t('correct.view')}
+                    value={comparing}
+                    onChange={setComparing}
+                    options={[
+                      { value: 'before', label: t('correct.showBefore') },
+                      { value: 'after', label: t('correct.showAfter') },
+                    ]}
+                  />
+                  <span className={cx('inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium', old ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok')}>
+                    <span className={cx('h-3 w-3 rounded border-2', old ? 'border-bad' : 'border-ok')} />
+                    {t(old ? 'correct.legendBefore' : 'correct.legendAfter')}
+                  </span>
+                </div>
+              ) : fresh.length > 0 ? (
+                <span className="absolute top-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] bg-ok-soft px-3 text-[13px] font-medium text-ok" data-testid="fresh">
+                  <span className="h-3 w-3 rounded border-2 border-ok" />
+                  {t('edit.fresh')}
                 </span>
-              )
-            )}
-            {(canUndo || canRedo) && (
-              <div className="absolute top-3 right-3 flex gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-card">
-                <Button size="sm" variant="ghost" disabled={!canUndo} onClick={() => step('undo')} icon={<Undo2 size={15} />} data-testid="undo">
-                  {t('edit.undo')}
-                </Button>
-                <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => step('redo')} icon={<Redo2 size={15} />} data-testid="redo">
-                  {t('edit.redo')}
-                </Button>
-              </div>
-            )}
-          </DiagramViewer>
+              ) : (
+                !selected && (
+                  <span className="pointer-events-none absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-panel px-3 text-[13px] text-muted shadow-card">
+                    <Pencil size={14} />
+                    {t('edit.clickHint')}
+                  </span>
+                )
+              )}
+              {!proposal && (canUndo || canRedo) && (
+                <div className="absolute top-3 right-3 flex gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-card">
+                  <Button size="sm" variant="ghost" disabled={!canUndo} onClick={() => step('undo')} icon={<Undo2 size={15} />} data-testid="undo">
+                    {t('edit.undo')}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => step('redo')} icon={<Redo2 size={15} />} data-testid="redo">
+                    {t('edit.redo')}
+                  </Button>
+                </div>
+              )}
+            </DiagramViewer>
+          </div>
+          <CorrectionBar
+            correction={correction}
+            onAnswered={() => {
+              void correct(correction.accepted);
+              correction.clear();
+            }}
+          />
         </div>
 
         <Card className="flex max-h-[calc(100vh-250px)] min-h-[320px] flex-col overflow-hidden lg:min-h-[480px]">
-          <div className="flex gap-0.5 overflow-x-auto border-b border-line px-2 pt-2" role="tablist">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                data-tab={item.id}
-                onClick={() => setTab(item.id)}
-                className={cx(
-                  '-mb-px inline-flex shrink-0 items-center gap-1.5 rounded-t-lg border-b-2 px-2.5 py-2 text-[13px] font-medium whitespace-nowrap',
-                  tab === item.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg',
+          {proposal ? (
+            <ProposalPanel
+              before={model}
+              proposal={proposal}
+              onShow={(nodeId, gone) => {
+                setComparing(gone ? 'before' : 'after');
+                setShown(nodeId);
+                // On a phone the map is further up.
+                mapBox.current?.scrollIntoView({ block: 'nearest' });
+              }}
+              onAccept={accept}
+              onDiscard={correction.cancel}
+            />
+          ) : (
+            <>
+              <div className="flex gap-0.5 overflow-x-auto border-b border-line px-2 pt-2" role="tablist">
+                {tabs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === item.id}
+                    data-tab={item.id}
+                    onClick={() => setTab(item.id)}
+                    className={cx(
+                      '-mb-px inline-flex shrink-0 items-center gap-1.5 rounded-t-lg border-b-2 px-2.5 py-2 text-[13px] font-medium whitespace-nowrap',
+                      tab === item.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg',
+                    )}
+                  >
+                    {item.label}
+                    {item.badge}
+                  </button>
+                ))}
+              </div>
+
+              {/* Another tab or step starts at its top. */}
+              <div key={tab === 'step' ? `step ${selected}` : tab} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+                {tab === 'overview' && (
+                  <>
+                    {model.summary && <p className="text-[13.5px] leading-relaxed text-muted">{model.summary}</p>}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Stat label={t('result.statActivities')} value={stats.activities} />
+                      <Stat label={t('result.statDecisions')} value={stats.decisions} />
+                      <Stat label={t('result.statLanes')} value={stats.lanes} />
+                      <Stat label={t('result.statHandoffs')} value={stats.handoffs} />
+                      <Stat label={t('result.statSystems')} value={stats.systems.length} />
+                      <Stat label={t('result.statLoops')} value={stats.loops} />
+                      <Stat label={t('result.statExternals')} value={stats.externals} />
+                      <Stat label={t('result.statIssues')} value={stats.stepsWithIssues} />
+                    </div>
+                    <ListBlock title={t('result.sources')} items={analysis.sources.map((source) => `${source.name} (${source.format})`)} />
+                  </>
                 )}
-              >
-                {item.label}
-                {item.badge}
-              </button>
-            ))}
-          </div>
 
-          {/* Another tab or step starts at its top. */}
-          <div key={tab === 'step' ? `step ${selected}` : tab} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-            {tab === 'overview' && (
-              <>
-                {model.summary && <p className="text-[13.5px] leading-relaxed text-muted">{model.summary}</p>}
-                <div className="grid grid-cols-2 gap-2">
-                  <Stat label={t('result.statActivities')} value={stats.activities} />
-                  <Stat label={t('result.statDecisions')} value={stats.decisions} />
-                  <Stat label={t('result.statLanes')} value={stats.lanes} />
-                  <Stat label={t('result.statHandoffs')} value={stats.handoffs} />
-                  <Stat label={t('result.statSystems')} value={stats.systems.length} />
-                  <Stat label={t('result.statLoops')} value={stats.loops} />
-                  <Stat label={t('result.statExternals')} value={stats.externals} />
-                  <Stat label={t('result.statIssues')} value={stats.stepsWithIssues} />
-                </div>
-                <ListBlock title={t('result.sources')} items={analysis.sources.map((source) => `${source.name} (${source.format})`)} />
-              </>
-            )}
-
-            {tab === 'quality' && (
-              <>
-                <div className="flex items-center gap-4 rounded-xl border border-line bg-panel2 px-4 py-3">
-                  <div className={cx('text-4xl font-bold tabular-nums', validation.counts.error > 0 ? 'text-bad' : validation.score >= 85 ? 'text-ok' : 'text-warn')} data-testid="bpmn-score">
-                    {validation.score}
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold">{t('result.qualityScore')}</div>
-                    <div className="text-xs text-muted">{t('result.qualityChecked', { count: validation.rulesChecked })}</div>
-                  </div>
-                </div>
-                {findings === 0 ? (
-                  <p className="flex items-center gap-2 text-[13px] font-medium text-ok">
-                    <Check size={16} /> {t('result.qualityClean')}
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {validation.issues.map((issue, i) => {
-                      const Icon = SEVERITY_ICON[issue.severity];
-                      return (
-                        <li key={i}>
-                          <button
-                            type="button"
-                            disabled={issue.nodeIds.length === 0}
-                            onClick={() => setSelected(issue.nodeIds[0] ?? null)}
-                            className="flex w-full items-start gap-2.5 rounded-xl border border-line px-3 py-2.5 text-left enabled:hover:bg-panel2"
-                          >
-                            <Icon size={16} className={cx('mt-0.5 shrink-0', issue.severity === 'error' ? 'text-bad' : issue.severity === 'warning' ? 'text-warn' : 'text-info')} />
-                            <span className="min-w-0 flex-1 text-[13px] leading-relaxed">{t(`validation.${issue.code}`, issue.params)}</span>
-                            <Badge tone={SEVERITY_TONE[issue.severity]}>{t(`result.severity${issue.severity[0].toUpperCase()}${issue.severity.slice(1)}`)}</Badge>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                {tab === 'quality' && (
+                  <>
+                    <div className="flex items-center gap-4 rounded-xl border border-line bg-panel2 px-4 py-3">
+                      <div className={cx('text-4xl font-bold tabular-nums', validation.counts.error > 0 ? 'text-bad' : validation.score >= 85 ? 'text-ok' : 'text-warn')} data-testid="bpmn-score">
+                        {validation.score}
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold">{t('result.qualityScore')}</div>
+                        <div className="text-xs text-muted">{t('result.qualityChecked', { count: validation.rulesChecked })}</div>
+                      </div>
+                    </div>
+                    {findings === 0 ? (
+                      <p className="flex items-center gap-2 text-[13px] font-medium text-ok">
+                        <Check size={16} /> {t('result.qualityClean')}
+                      </p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {validation.issues.map((issue, i) => {
+                          const Icon = SEVERITY_ICON[issue.severity];
+                          return (
+                            <li key={i}>
+                              <button
+                                type="button"
+                                disabled={issue.nodeIds.length === 0}
+                                onClick={() => setSelected(issue.nodeIds[0] ?? null)}
+                                className="flex w-full items-start gap-2.5 rounded-xl border border-line px-3 py-2.5 text-left enabled:hover:bg-panel2"
+                              >
+                                <Icon size={16} className={cx('mt-0.5 shrink-0', issue.severity === 'error' ? 'text-bad' : issue.severity === 'warning' ? 'text-warn' : 'text-info')} />
+                                <span className="min-w-0 flex-1 text-[13px] leading-relaxed">{t(`validation.${issue.code}`, issue.params)}</span>
+                                <Badge tone={SEVERITY_TONE[issue.severity]}>{t(`result.severity${issue.severity[0].toUpperCase()}${issue.severity.slice(1)}`)}</Badge>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    {corrections.length > 0 && <ListBlock title={t('result.repairsTitle')} items={corrections.map((repair) => repairText(t, repair))} />}
+                  </>
                 )}
-                {corrections.length > 0 && <ListBlock title={t('result.repairsTitle')} items={corrections.map((repair) => repairText(t, repair))} />}
-              </>
-            )}
 
-            {tab === 'notes' && (
-              <>
-                <ListBlock title={t('result.assumptions')} items={model.assumptions} />
-                <ListBlock title={t('result.openQuestions')} items={model.openQuestions} />
-              </>
-            )}
+                {tab === 'notes' && (
+                  <>
+                    {ready && model.openQuestions.length > 0 ? (
+                      <div>
+                        <h3 className="text-[13px] font-semibold">{t('result.openQuestions')}</h3>
+                        <p className="mt-1 mb-2.5 text-[13px] leading-relaxed text-muted">{t('correct.questionsHint')}</p>
+                        <ul className="space-y-2">
+                          {model.openQuestions.map((question, i) => (
+                            <li key={i} className={cx('flex items-center gap-3 rounded-xl border px-3 py-2.5', question === correction.question ? 'border-accent' : 'border-line')}>
+                              <span className="min-w-0 flex-1 text-[13px] leading-relaxed">{question}</span>
+                              <Button size="sm" onClick={() => correction.answer(question)} data-testid="reply">
+                                {t('correct.reply')}
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <ListBlock title={t('result.openQuestions')} items={model.openQuestions} />
+                    )}
+                    <ListBlock title={t('result.assumptions')} items={model.assumptions} />
+                  </>
+                )}
 
-            {tab === 'step' && (selectedNode ? <StepPanel key={selectedNode.id} node={selectedNode} analysis={analysis} onCorrect={(change, done) => void correct(change, done)} /> : <p className="text-[13px] text-muted">{t('result.stepHint')}</p>)}
-          </div>
+                {tab === 'step' && (selectedNode ? <StepPanel key={selectedNode.id} node={selectedNode} analysis={analysis} onCorrect={(change, done) => void correct(change, done)} /> : <p className="text-[13px] text-muted">{t('result.stepHint')}</p>)}
+              </div>
+            </>
+          )}
         </Card>
       </div>
 

@@ -3,7 +3,7 @@
  * model + sources → reports.
  */
 import type { SourceDocument } from '../core/import';
-import { applyChanges } from '../core/model/changes';
+import { applyChanges, applyCorrection } from '../core/model/changes';
 import { normalizeModel, type Repair } from '../core/model/normalize';
 import { followingSteps, putBehind, type StepPair } from '../core/model/order';
 import { computeStats } from '../core/model/stats';
@@ -14,7 +14,9 @@ import { normalizeReport, type ReportContent } from '../core/report/types';
 import { estimateTokens, parseJsonLenient } from './json';
 import {
   EXTRACTION_PROMPT,
+  brokenCorrection,
   changesRequest,
+  correctionRequest,
   describeIssue,
   describeLooseEnd,
   extractionSystem,
@@ -28,7 +30,7 @@ import {
   sourcesBlock,
 } from './prompts';
 import { providerInfo } from './registry';
-import { CHANGES_SCHEMA, ORDER_SCHEMA, PART_REVIEW_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
+import { CHANGES_SCHEMA, CORRECTION_SCHEMA, ORDER_SCHEMA, PART_REVIEW_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA } from './schemas';
 import { AiError, EMPTY_USAGE, addUsage, isAbort, type AiProvider, type Usage } from './types';
 
 export type AnalyzeStage = 'condense' | 'model' | 'check' | 'review' | 'repair';
@@ -556,6 +558,43 @@ export async function analyze(
     usage,
     aiModel: best.aiModel,
   };
+}
+
+/**
+ * What has to change for the model to say what a person wrote about it, as
+ * `applyCorrection` takes it. The changes are not made here: the person looks at them first.
+ */
+export async function askCorrection(
+  provider: AiProvider,
+  { model, text, question }: { model: ProcessModel; text: string; question?: string },
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const request = [false, true]
+    .map((lean) => correctionRequest(model, text, question, lean))
+    .find(({ system, prompt }) => materialBudget(provider, system + prompt, CHANGE_TOKENS) >= 0);
+  if (!request) throw new AiError('tooLong', 'The process model is too large for this model.');
+  const ask = (extra: string): Promise<unknown> =>
+    twice(async () => {
+      const result = await provider.chat({ system: request.system, prompt: request.prompt + extra, context: '', schema: CORRECTION_SCHEMA, schemaName: 'model_changes', signal });
+      const parsed = parseJsonLenient(result.text);
+      // Half of the changes would leave a map with loose ends.
+      if (parsed.truncated) throw new AiError('invalidOutput', 'The list of changes is not complete.');
+      return parsed.value;
+    });
+  const errors = (candidate: ProcessModel) => validateModel(candidate).issues.filter((issue) => issue.severity === 'error');
+
+  const first = await ask('');
+  const known = new Set(errors(model).map(describeIssue));
+  const broken = errors(applyCorrection(model, first)).map(describeIssue).filter((problem) => !known.has(problem));
+  if (broken.length === 0) return first;
+  // A flow without its start or its end leaves steps hanging, which a second look mostly puts right.
+  try {
+    const second = await ask(brokenCorrection(broken.slice(0, 10)));
+    return errors(applyCorrection(model, second)).length < known.size + broken.length ? second : first;
+  } catch (error) {
+    if (isAbort(error)) throw error;
+    return first;
+  }
 }
 
 export interface ReportJob {

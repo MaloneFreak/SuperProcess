@@ -594,6 +594,9 @@ export function layoutProcess(model: ProcessModel): DiagramLayout {
       }),
     );
   }
+  /** Whether the name goes over the shape, and whether it has to make way for a flow to the left there. */
+  const namedAbove = (n: LNode): boolean => (isGateway(n.node.type) ? !n.ports.has('T') || n.ports.has('B') : n.ports.has('B') && !n.ports.has('T'));
+  const namedAside = (n: LNode): boolean => isGateway(n.node.type) && n.ports.has('T') && n.ports.has('B');
   const flowLabel = new Map<Route, string[]>();
   for (const route of routes) {
     if (!route.edge.flow.label) continue;
@@ -783,6 +786,18 @@ export function layoutProcess(model: ProcessModel): DiagramLayout {
     if (!isGateway(n.node.type) || !n.ports.has('T') || !n.ports.has('B')) continue;
     const needed = Math.ceil(blockWidth(lines, M.labelFont) + 12 + 10 - colWidth[n.col] / 2);
     channelWidth.set(n.col - 1, Math.max(channelWidth.get(n.col - 1)!, needed));
+  }
+
+  // Two names side by side, such as those of two questions in a row, share the
+  // space between them.
+  for (const [n, lines] of outerLabel) {
+    for (const [m, others] of outerLabel) {
+      if (m.row !== n.row || m.col !== n.col + 1 || namedAbove(m) !== namedAbove(n)) continue;
+      // How far each name reaches out of its column, towards the other.
+      const right = (namedAside(n) ? -12 : blockWidth(lines, M.labelFont) / 2) - colWidth[n.col] / 2;
+      const left = (namedAside(m) ? 12 + blockWidth(others, M.labelFont) : blockWidth(others, M.labelFont) / 2) - colWidth[m.col] / 2;
+      channelWidth.set(n.col, Math.max(channelWidth.get(n.col)!, Math.ceil(right + left + 10)));
+    }
   }
 
   const contentLeft = M.margin + M.poolHeader + M.laneHeader;
@@ -1253,13 +1268,7 @@ export function layoutProcess(model: ProcessModel): DiagramLayout {
         const height = lines.length * M.labelLine;
         const top = n.y - 5 - height;
         const bottom = n.y + n.h + 5;
-        if (isGateway(n.node.type)) {
-          if (!n.ports.has('T')) label = textBlock(lines, cx, top, 'middle');
-          else if (!n.ports.has('B')) label = textBlock(lines, cx, bottom, 'middle');
-          else label = textBlock(lines, cx - 12, n.y + 6 - height, 'end');
-        } else {
-          label = n.ports.has('B') && !n.ports.has('T') ? textBlock(lines, cx, top, 'middle') : textBlock(lines, cx, bottom, 'middle');
-        }
+        label = namedAside(n) ? textBlock(lines, cx - 12, n.y + 6 - height, 'end') : textBlock(lines, cx, namedAbove(n) ? top : bottom, 'middle');
       }
     }
     nodes[n.node.id] = { id: n.node.id, x: round(n.x), y: round(n.y), width: n.w, height: n.h, label };

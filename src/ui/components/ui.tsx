@@ -1,6 +1,6 @@
 /** Small, themed building blocks shared by every screen. */
 import { LoaderCircle, X } from 'lucide-react';
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { cx } from '../../lib/util';
 
 export function Logo({ size = 28 }: { size?: number }): ReactNode {
@@ -106,7 +106,7 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
   return <input {...rest} className={cx(CONTROL, 'h-10', className)} />;
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>): ReactNode {
+export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }): ReactNode {
   return <textarea {...rest} className={cx(CONTROL, 'resize-y py-2 leading-relaxed', className)} />;
 }
 

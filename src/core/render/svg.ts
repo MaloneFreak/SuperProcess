@@ -22,7 +22,7 @@ export interface Highlight {
 
 export interface RenderOptions {
   theme: DiagramTheme;
-  /** Node id → halo, used to map report findings onto the diagram. */
+  /** Node or flow id → colour: a halo around the node, or the line itself. Used to map report findings and corrections onto the diagram. */
   highlights?: Record<string, Highlight>;
   /** Adds `data-id` attributes and hit areas so the app can react to clicks. */
   interactive?: boolean;
@@ -135,11 +135,12 @@ function unit(from: Point, to: Point): Point {
   return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 }
 
-function edgeElements(edge: EdgeLayout, theme: DiagramTheme): string {
+function edgeElements(edge: EdgeLayout, theme: DiagramTheme, highlight?: Highlight): string {
   const pts = edge.points;
   if (pts.length < 2) return '';
   const message = edge.kind === 'message';
-  const color = message ? theme.message : theme.flow;
+  const color = highlight?.color ?? (message ? theme.message : theme.flow);
+  const width = highlight ? 2.5 : 1.5;
   const tip = pts[pts.length - 1];
   const dirEnd = unit(pts[pts.length - 2], tip);
   const dirStart = unit(pts[0], pts[1]);
@@ -152,7 +153,7 @@ function edgeElements(edge: EdgeLayout, theme: DiagramTheme): string {
   if (message) path[0] = { x: pts[0].x + dirStart.x * 6.4, y: pts[0].y + dirStart.y * 6.4 };
 
   let out =
-    `<path d="${roundedPath(path, 7)}" fill="none" stroke="${color}" stroke-width="1.5"` +
+    `<path d="${roundedPath(path, 7)}" fill="none" stroke="${color}" stroke-width="${width}"` +
     (message ? ' stroke-dasharray="6 4"' : '') +
     ' stroke-linejoin="round"/>';
 
@@ -276,7 +277,7 @@ export function renderSvg(model: ProcessModel, layout: DiagramLayout, options: R
     );
   }
 
-  for (const edge of layout.edges) parts.push(edgeElements(edge, theme));
+  for (const edge of layout.edges) parts.push(edgeElements(edge, theme, options.highlights?.[edge.id]));
 
   const labels: string[] = [];
   const badges: string[] = [];

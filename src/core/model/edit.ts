@@ -27,16 +27,19 @@ export interface NodeFields {
   systems?: string[];
 }
 
+/** When a question goes, its answer is left on the path that took its place. */
+export function withoutStrayAnswers(before: ProcessModel, after: ProcessModel): ProcessModel {
+  const flows = after.flows.map((flow) => {
+    const only = !after.flows.some((other) => other !== flow && other.from === flow.from);
+    return only && !before.flows.some((old) => old.from === flow.from && old.label === flow.label) ? { ...flow, label: '' } : flow;
+  });
+  return { ...after, flows };
+}
+
 function edited(model: ProcessModel, change: (draft: ProcessModel) => boolean): ProcessModel {
   const draft = structuredClone(model);
   if (!change(draft)) return model;
-  const result = normalizeModel(draft, { looseEnds: false }).model;
-  // When a question goes, its answer is left on the path that took its place.
-  for (const flow of result.flows) {
-    const only = !result.flows.some((other) => other !== flow && other.from === flow.from);
-    if (only && !model.flows.some((old) => old.from === flow.from && old.label === flow.label)) flow.label = '';
-  }
-  return result;
+  return withoutStrayAnswers(model, normalizeModel(draft, { looseEnds: false }).model);
 }
 
 /** An id nothing in the model has: lanes, nodes, flows and partners share one set of them. */
