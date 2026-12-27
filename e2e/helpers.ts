@@ -52,6 +52,7 @@ export interface SeenRequest {
 
 const isReview = (body: SeenRequest['body']): boolean => body.system.startsWith('You check a process model');
 const isOrder = (body: SeenRequest['body']): boolean => body.system.startsWith('You check the order of steps');
+export const isCorrection = (body: SeenRequest['body']): boolean => body.system.includes('<correction> tags');
 
 /** Whether a request only looks at a model that is already there. */
 export function isCheck(body: SeenRequest['body']): boolean {
@@ -61,10 +62,12 @@ export function isCheck(body: SeenRequest['body']): boolean {
 /**
  * Stands in for api.anthropic.com: looks up models, maps the process with the
  * fixture model, finds nothing wrong with it and writes the fixture report,
- * titled after the requested angle.
+ * titled after the requested angle. `corrections` are the answers to what the
+ * person writes about the map, one after the other; a number is a failed request.
  */
-export async function mockAnthropic(page: Page, options: { delay?: number; fail?: number } = {}): Promise<SeenRequest[]> {
+export async function mockAnthropic(page: Page, options: { delay?: number; fail?: number; corrections?: (object | number)[] } = {}): Promise<SeenRequest[]> {
   const seen: SeenRequest[] = [];
+  const corrections = [...(options.corrections ?? [])];
   await page.route('https://api.anthropic.com/**', async (route: Route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -87,6 +90,13 @@ export async function mockAnthropic(page: Page, options: { delay?: number; fail?
     }
     await new Promise((resolve) => setTimeout(resolve, options.delay ?? 300));
     let text = MODEL;
+    if (isCorrection(body)) {
+      const next = corrections.shift() ?? {};
+      if (typeof next === 'number') {
+        return route.fulfill({ status: next, headers: CORS, contentType: 'application/json', body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }) });
+      }
+      text = JSON.stringify(next);
+    }
     if (isReview(body)) text = REVIEW;
     if (isOrder(body)) text = '{"approvals":[]}';
     if (body.system.includes('principal consultant')) {

@@ -75,28 +75,50 @@ export const PROCESS_SCHEMA: JsonSchema = object({
   openQuestions: strings(),
 });
 
+const changesSchema = (details: Props, first: Props = {}): JsonSchema =>
+  object({
+    ...first,
+    lanes: array(object({ id: string(), name: string() }), 'New lanes only.'),
+    nodes: array(
+      object({
+        id: string('A new id for a new node; the id it has for a node to change.'),
+        type: choice(NODE_TYPES),
+        name: string('Label shown on the diagram.'),
+        lane: string('Id of the lane that performs this node.'),
+        eventKind: choice(EVENT_KINDS, 'For events; "none" otherwise.'),
+        attachedTo: string('Boundary events: id of the activity it is attached to; "" otherwise.'),
+        description: string('What happens in this step, in one sentence.'),
+        ...details,
+      }),
+      'Nodes to add or change, never the ones that stay as they are.',
+    ),
+    removeNodes: strings('Ids of nodes to take out.'),
+    flows: array(
+      object({ from: string(), to: string(), label: string('Condition, for flows leaving a gateway.') }),
+      'Flows to add or relabel.',
+    ),
+    removeFlows: array(object({ from: string(), to: string() }), 'Flows to take out.'),
+  });
+
 /** A correction to a model, for when there is no room to write the whole model again. */
-export const CHANGES_SCHEMA: JsonSchema = object({
-  lanes: array(object({ id: string(), name: string() }), 'New lanes only.'),
-  nodes: array(
-    object({
-      id: string('A new id for a new node; the id it has for a node to change.'),
-      type: choice(NODE_TYPES),
-      name: string('Label shown on the diagram.'),
-      lane: string('Id of the lane that performs this node.'),
-      eventKind: choice(EVENT_KINDS, 'For events; "none" otherwise.'),
-      attachedTo: string('Boundary events: id of the activity it is attached to; "" otherwise.'),
-      description: string('What happens in this step, in one sentence.'),
-    }),
-    'Nodes to add or change, never the ones that stay as they are.',
-  ),
-  removeNodes: strings('Ids of nodes to take out.'),
-  flows: array(
-    object({ from: string(), to: string(), label: string('Condition, for flows leaving a gateway.') }),
-    'Flows to add or relabel.',
-  ),
-  removeFlows: array(object({ from: string(), to: string() }), 'Flows to take out.'),
-});
+export const CHANGES_SCHEMA = changesSchema({});
+
+/**
+ * A correction in the words of somebody who knows the process, who may also say
+ * how long a step takes. Small models put a newcomer's work in the lane of
+ * somebody else unless they first write down who has no lane yet.
+ */
+export const CORRECTION_SCHEMA = changesSchema(
+  { duration: string('Processing or waiting time, only when the correction states it; "" otherwise.') },
+  {
+    people: array(
+      object({ name: string(), lane: string('Id of the lane with this same name in the model; "new" when none has it. A similar role is somebody else.') }),
+      'Every person, role or area the correction names.',
+    ),
+    settled: strings('Entries of "assumptions" and "openQuestions" that the correction answers or contradicts, copied literally.'),
+    path: string('The path a case takes once the model is corrected, in one sentence, with who does what.'),
+  },
+);
 
 const reviewSchema = (verdict: Props): JsonSchema =>
   object({

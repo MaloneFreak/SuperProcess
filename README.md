@@ -17,7 +17,7 @@
 1. **You add material.** A transcript of the meeting where people explained how the work is done (`.vtt`, `.srt`, `.txt`, `.docx`, `.pdf`, speech-to-text `.json`), an existing diagram (`.vsdx`, `.bpmn`, `.drawio`), or both.
 2. **An AI maps the process.** It reads everything, reconstructs the process as it runs today and writes it as a BPMN 2.0 model: lanes, tasks, gateways, events, external parties and message flows, with the systems, documents, durations and pain points mentioned for each step.
 3. **SuperProcess checks and draws it.** The model is checked against 25 BPMN rules, compared rule by rule with what was said in the meeting, corrected where needed, and laid out automatically with swimlanes and orthogonal flows.
-4. **You correct what it got wrong.** Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN.
+4. **You correct what it got wrong.** Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN. Or write what is wrong in your own words, or answer one of the questions the meeting left open: the AI works out the correction, you compare the map before and after, and it changes only if you accept.
 5. **You save it** as Visio, BPMN 2.0, draw.io, SVG, PNG or PDF.
 6. **You ask for reports.** Pick one or several angles (cost reduction, compliance gaps, auditability, risk and control, data protection, automation and 12 more, or describe your own). The reports are written in parallel and saved as Word, PDF, HTML or Markdown.
 
@@ -151,7 +151,7 @@ npm run desktop
 
 | Path | Contents |
 |---|---|
-| `src/core/model` | The process model, the normaliser that repairs AI output, the BPMN rule checker, the corrections made by hand |
+| `src/core/model` | The process model, the normaliser that repairs AI output, the BPMN rule checker, the corrections made by hand or in words, the comparison of two versions |
 | `src/core/layout` | Swimlane-aware automatic layout and orthogonal routing |
 | `src/core/render` | BPMN symbols and the SVG renderer |
 | `src/core/export`, `src/core/import` | Readers and writers for every file format |

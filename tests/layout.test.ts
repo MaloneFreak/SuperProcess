@@ -468,3 +468,33 @@ describe('several events on one activity', () => {
     for (const id of ['b1', 'b2']) expect(overlap(area(id), layout.nodes.w), `the name of ${id} covers the activity`).toBe(false);
   });
 });
+
+describe('two questions in a row', () => {
+  it('keeps their names apart', () => {
+    const { model } = normalizeModel({
+      lanes: ['Manager', 'Accounts'],
+      nodes: [
+        { id: 's', type: 'startEvent', name: 'Invoice received', lane: 'Manager' },
+        { id: 'a', type: 'task', name: 'Approve invoice', lane: 'Manager' },
+        { id: 'g1', type: 'exclusiveGateway', name: 'Invoice approved by manager?', lane: 'Manager' },
+        { id: 'g2', type: 'exclusiveGateway', name: 'Amount above the limit of 10,000?', lane: 'Manager' },
+        { id: 'c', type: 'task', name: 'Correct invoice', lane: 'Accounts' },
+        { id: 'd', type: 'task', name: 'Ask the director', lane: 'Accounts' },
+        { id: 'e', type: 'endEvent', name: 'Invoice settled', lane: 'Manager' },
+      ],
+      flows: [
+        { from: 's', to: 'a' },
+        { from: 'a', to: 'g1' },
+        { from: 'g1', to: 'g2', label: 'Yes' },
+        { from: 'g1', to: 'c', label: 'No' },
+        { from: 'c', to: 'a' },
+        { from: 'g2', to: 'd', label: 'Yes' },
+        { from: 'g2', to: 'e', label: 'No' },
+        { from: 'd', to: 'e' },
+      ],
+    });
+    const layout = layoutProcess(model);
+    check(model, layout);
+    expect(overlap(textBox(layout.nodes.g1.label!), textBox(layout.nodes.g2.label!))).toBe(false);
+  });
+});

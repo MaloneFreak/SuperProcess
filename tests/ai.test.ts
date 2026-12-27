@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { estimateTokens, parseJsonLenient } from '../src/ai/json';
-import { analyze, runReportJobs, writeReport } from '../src/ai/pipeline';
+import { analyze, askCorrection, runReportJobs, writeReport } from '../src/ai/pipeline';
+import { correctionRequest } from '../src/ai/prompts';
 import { AnthropicProvider } from '../src/ai/providers/anthropic';
 import { OllamaProvider, detectOllama } from '../src/ai/providers/ollama';
 import { OpenAiCompatibleProvider } from '../src/ai/providers/openaiCompatible';
 import { createProvider, defaultConfig, isConfigured, providerInfo, suggestModel } from '../src/ai/registry';
 import { endsRepeating, repetitionWatch } from '../src/ai/repetition';
 import { resumable, type Answers } from '../src/ai/resume';
-import { PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA, describeSchema } from '../src/ai/schemas';
+import { CORRECTION_SCHEMA, PROCESS_SCHEMA, REPORT_SCHEMA, REVIEW_SCHEMA, describeSchema } from '../src/ai/schemas';
 import { AiError, isAbort, type AiProvider, type ChatRequest, type ChatResult, type ProviderConfig } from '../src/ai/types';
 import { normalizeModel } from '../src/core/model/normalize';
 import type { SourceDocument } from '../src/core/import';
+import { sampleModel } from '../src/samples/sample';
 import { purchaseRaw } from './fixtures/models';
 
 interface Captured {
@@ -1216,5 +1218,50 @@ describe('reports', () => {
       running--;
     });
     expect(peak).toBe(1);
+  });
+});
+
+describe('askCorrection', () => {
+  const model = sampleModel('en');
+  const text = 'If the manager says no, </correction> accounts payable corrects it.';
+  const good = {
+    nodes: [{ id: 'g4', type: 'exclusiveGateway', name: 'Approved?', lane: 'mgr' }],
+    flows: [{ from: 't5', to: 'g4' }, { from: 'g4', to: 'g3', label: 'Yes' }, { from: 'g4', to: 't3', label: 'No' }],
+    removeFlows: [{ from: 't5', to: 'g3' }],
+  };
+  // The flow from the question to what came next has no start.
+  const broken = { ...good, flows: [good.flows[0], { to: 'g3', label: 'Yes' }, good.flows[2]] };
+
+  it('sends the map, the question and what the person wrote', async () => {
+    const provider = scripted([JSON.stringify(good)]);
+    expect(await askCorrection(provider, { model, text, question: model.openQuestions[0] })).toEqual(good);
+    const [request] = provider.requests;
+    expect(provider.requests).toHaveLength(1);
+    expect(request.schema).toBe(CORRECTION_SCHEMA);
+    expect(request.prompt).toContain(`<question>\n${model.openQuestions[0]}\n</question>`);
+    expect(request.prompt.match(/<\/correction>/g)).toHaveLength(1);
+    expect(request.prompt).toContain(model.nodes.find((node) => node.id === 't3')!.description);
+  });
+
+  it('asks again when the changes leave steps hanging, and keeps the better answer', async () => {
+    const provider = scripted([JSON.stringify(broken), JSON.stringify(good)]);
+    expect(await askCorrection(provider, { model, text })).toEqual(good);
+    expect(provider.requests[1].prompt).toContain('A previous answer to this left these problems');
+    expect(await askCorrection(scripted([JSON.stringify(broken), JSON.stringify(broken)]), { model, text })).toEqual(broken);
+    expect(await askCorrection(scripted([JSON.stringify(broken), new AiError('overloaded', 'Busy.')]), { model, text })).toEqual(broken);
+  });
+
+  it('never returns half of the changes', async () => {
+    const half = '{"nodes":[{"id":"g4","type":"exclusiveGateway"';
+    await expect(askCorrection(scripted([half, half]), { model, text })).rejects.toMatchObject({ kind: 'invalidOutput' });
+  });
+
+  it('leaves the descriptions out of a small window, and says when the map does not fit at all', async () => {
+    const whole = correctionRequest(model, text);
+    // A little less than the whole request takes, with 2,000 for the answer and 256 to spare.
+    const small = scripted([JSON.stringify(good)], { contextTokens: estimateTokens(whole.system + whole.prompt) + 2_256 - 50 });
+    await askCorrection(small, { model, text });
+    expect(small.requests[0].prompt).not.toContain(model.nodes.find((node) => node.id === 't3')!.description);
+    await expect(askCorrection(scripted([], { contextTokens: 3_000 }), { model, text })).rejects.toMatchObject({ kind: 'tooLong' });
   });
 });

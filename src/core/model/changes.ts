@@ -2,6 +2,8 @@
  * Changes to a model, as an AI writes them: only what is new, different or
  * gone. A small context window has no room to write a whole model again.
  */
+import { strandedNodes, withoutStrayAnswers } from './edit';
+import { normalizeModel } from './normalize';
 import { isActivity, isGateway } from './types';
 import type { Flow, NodeType, ProcessModel } from './types';
 
@@ -28,7 +30,9 @@ export function applyChanges(model: ProcessModel, changes: unknown): Entry {
 
   const nodes = new Map<string, Entry>(model.nodes.map((node) => [node.id.toLowerCase(), { ...node }]));
   const added = new Set<string>();
-  for (const entry of entries(given.nodes)) {
+  // Now and then a node ends up in the list of flows, next to the flow that leads to it.
+  const strayed = entries(given.flows).filter((entry) => text(entry.id) && text(entry.type) && !text(entry.to));
+  for (const entry of [...entries(given.nodes), ...strayed]) {
     const id = text(entry.id).toLowerCase();
     if (!id) continue;
     const known = nodes.get(id);
@@ -94,4 +98,23 @@ export function applyChanges(model: ProcessModel, changes: unknown): Entry {
     flows: [...kept, ...fresh],
     messageFlows: model.messageFlows.filter((flow) => known(flow.from) && known(flow.to)),
   };
+}
+
+/**
+ * The model with a correction made to it that a person asked for. A path that
+ * stops halfway is closed; a step nothing leads to any more stays as it is, for
+ * the person to connect again or delete. What was an assumption or an open
+ * question until now leaves the notes.
+ */
+export function applyCorrection(model: ProcessModel, changes: unknown): ProcessModel {
+  const given = (typeof changes === 'object' && changes !== null ? changes : {}) as Entry;
+  const settled = new Set((Array.isArray(given.settled) ? given.settled : []).map((note) => text(note).toLowerCase()));
+  const open = (notes: string[]): string[] => notes.filter((note) => !settled.has(note.trim().toLowerCase()));
+  const noted = settled.size > 0 ? { ...model, assumptions: open(model.assumptions), openQuestions: open(model.openQuestions) } : model;
+  const lists = [given.nodes, given.removeNodes, given.flows, given.removeFlows];
+  if (!lists.some((list) => Array.isArray(list) && list.length > 0)) return noted;
+  const raw = applyChanges(noted, changes);
+  const asIs = normalizeModel(raw, { looseEnds: false }).model;
+  const result = strandedNodes(asIs).length > 0 ? asIs : normalizeModel(raw).model;
+  return withoutStrayAnswers(model, result);
 }
