@@ -1,0 +1,38 @@
+name: Temporary check of the print window
+on:
+  push:
+    branches: [claude/project-thread-xpj41p]
+permissions:
+  contents: read
+jobs:
+  print:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            app: release/win-unpacked/SuperProcess.exe
+          - os: macos-latest
+            app: release/mac-arm64/SuperProcess.app/Contents/MacOS/SuperProcess
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      SUPERPROCESS_DESKTOP_APP: ${{ github.workspace }}/${{ matrix.app }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --dir --publish never
+      - run: node tmp-print/print.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: print-${{ matrix.os }}
+          path: |
+            tmp-print/*.png
+            tmp-print/*.pdf
