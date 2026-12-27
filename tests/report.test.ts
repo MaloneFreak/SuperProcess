@@ -42,19 +42,19 @@ describe('report document', () => {
   it('lays the report out in a fixed order', () => {
     const headings = doc.blocks.filter((b) => b.t === 'heading').map((b) => (b.t === 'heading' ? b.text : ''));
     expect(headings).toEqual([
-      'Executive summary',
+      'In short',
       'Assessment',
       'Key figures',
-      'Process facts',
+      'The process in numbers',
       'Process map',
-      'Findings',
+      'What we found',
       'Cost drivers by step',
       'Quick wins and structural changes',
       'Savings estimate and assumptions',
-      'Action plan',
+      'What to do, in order',
       'Open questions',
-      'Limitations',
-      'Appendix: process steps',
+      'What could not be assessed',
+      'All the steps of the process',
     ]);
     expect(doc.title).toBe('Cost review: supplier invoice payment');
     expect(doc.meta[0]).toEqual(['Process', 'Supplier invoice payment']);
@@ -73,8 +73,8 @@ describe('report document', () => {
   it('writes chrome in the language of the report', () => {
     const pt = buildReportDocument(report('pt-BR'), model, 'Redução de custos', translatorFor('pt-BR'));
     const headings = pt.blocks.filter((b) => b.t === 'heading').map((b) => (b.t === 'heading' ? b.text : ''));
-    expect(headings).toContain('Resumo executivo');
-    expect(headings).toContain('Plano de ação');
+    expect(headings).toContain('Em resumo');
+    expect(headings).toContain('O que fazer, em ordem');
     expect(pt.meta[2][1]).toBe('12 de novembro de 2026');
     // A language without interface translations falls back to English labels.
     expect(buildReportDocument(report('de'), model, 'x', translatorFor('de')).meta[0][0]).toBe('Process');

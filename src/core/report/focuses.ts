@@ -9,21 +9,19 @@
  * `focus.<id>.name` / `focus.<id>.description`.
  */
 
-export const FOCUS_CATEGORIES = ['efficiency', 'governance', 'quality', 'organisation', 'documentation'] as const;
-export type FocusCategory = (typeof FOCUS_CATEGORIES)[number];
-
 export interface Focus {
   id: string;
-  category: FocusCategory;
   brief: string;
 }
 
 export const CUSTOM_FOCUS_ID = 'custom';
 
+/** What owners of small companies ask first; the others are one click away. */
+export const COMMON_FOCUS_IDS = ['cost', 'bottlenecks', 'risk', 'roles', 'sop', 'automation', 'cx', 'privacy'];
+
 export const FOCUSES: Focus[] = [
   {
     id: 'cost',
-    category: 'efficiency',
     brief: `Angle: cost reduction and efficiency.
 Find where the process spends money and effort without adding value: manual work, rework loops, duplicate data entry, hand-offs, waiting, approvals that add little, over-processing, overlapping tools, avoidable external spend.
 Score: cost efficiency of the current process (100 = lean, little to cut).
@@ -35,7 +33,6 @@ Sections:
   },
   {
     id: 'lean',
-    category: 'efficiency',
     brief: `Angle: Lean value and waste analysis.
 Classify every activity as value-adding (VA), business-value-adding (BVA: required by law, control or the business, but not valued by the customer) or non-value-adding (NVA). Identify the eight wastes (transport, inventory, motion, waiting, overproduction, over-processing, defects, unused skills).
 Score: how lean the flow is (100 = almost only value-adding work, continuous flow).
@@ -47,7 +44,6 @@ Sections:
   },
   {
     id: 'bottlenecks',
-    category: 'efficiency',
     brief: `Angle: bottlenecks, lead time and flow.
 Find where work queues up or stalls: long waits, approvals, dependence on one person or team, batching, steps done in sequence that could run in parallel, loops, hand-offs between lanes, deadlines at risk.
 Score: speed and predictability of the flow (100 = fast, smooth, predictable).
@@ -59,7 +55,6 @@ Sections:
   },
   {
     id: 'automation',
-    category: 'efficiency',
     brief: `Angle: automation and AI opportunities.
 Assess every task: automation potential (high / medium / low) and the fitting approach (workflow or BPM platform, system integration / API, RPA, document capture / OCR, rules engine, generative-AI assistance, self-service portal). Consider the prerequisites: structured data, stable rules, volume, exception rate.
 Score: how far the process is already digital and automated (100 = straight-through processing).
@@ -71,7 +66,6 @@ Sections:
   },
   {
     id: 'compliance',
-    category: 'governance',
     brief: `Angle: compliance gaps.
 Compare the process with the laws, regulations, standards and internal policies that the user named or that clearly apply from the context. Look for missing or weak approvals, missing mandatory checks, missing evidence and records, retention problems, deadlines without monitoring, undocumented exceptions, lack of segregation of duties.
 Be careful with legal claims: only cite a requirement when you are confident it exists, name its source, and mark anything uncertain as "to be confirmed with legal / compliance". If no framework was named, assess against generally expected governance practice and say so.
@@ -84,7 +78,6 @@ Sections:
   },
   {
     id: 'audit',
-    category: 'governance',
     brief: `Angle: auditability and traceability.
 Could an auditor reconstruct a single case from start to end? For every step look at what evidence exists (who did what, when, on which basis), whether it lives in a system log or in e-mail, phone calls, paper or memory, whether approvals are attributable, whether records are retained and retrievable, and where manual overrides or undocumented decisions happen.
 Score: auditability (100 = every case fully traceable from system records).
@@ -96,7 +89,6 @@ Sections:
   },
   {
     id: 'risk',
-    category: 'governance',
     brief: `Angle: operational risk and internal control.
 Build a risk and control matrix. Consider errors, fraud, omissions, delays, data loss, key-person and single-system dependencies, and third-party failure. For each risk judge likelihood and impact (low / medium / high) from the material, identify the existing control (preventive or detective, manual or automated) and the gap.
 Score: strength of the control environment (100 = key risks covered by effective controls).
@@ -108,7 +100,6 @@ Sections:
   },
   {
     id: 'privacy',
-    category: 'governance',
     brief: `Angle: personal data protection (LGPD, GDPR and similar laws).
 Identify where personal data is collected, used, stored, shared or deleted: which data, whose data, for what purpose, who receives it (including external parties), and how long it is kept. Assess purpose limitation, data minimisation, legal basis (state the likely basis and mark it "to be confirmed"), access control, security, transfers to third parties, retention and the ability to answer data-subject requests. Say when a data protection impact assessment seems advisable. This is not legal advice; say so in the limitations.
 Score: privacy readiness (100 = privacy by design demonstrably applied).
@@ -120,7 +111,6 @@ Sections:
   },
   {
     id: 'resilience',
-    category: 'governance',
     brief: `Angle: business continuity and resilience.
 Find what the process depends on and what happens when it is missing: individuals with unique knowledge, a single approver, one system, one supplier, manual steps with no fallback, peaks in volume, external deadlines.
 Score: resilience (100 = no single point of failure, tested fallbacks).
@@ -132,7 +122,6 @@ Sections:
   },
   {
     id: 'quality',
-    category: 'quality',
     brief: `Angle: quality and error-proofing.
 Find where errors originate, where they are detected and how late, what rework they cause, where criteria are unclear, where work depends on individual care instead of standard work, checklists or system validation (poka-yoke).
 Score: built-in quality (100 = first time right, errors prevented at the source).
@@ -144,7 +133,6 @@ Sections:
   },
   {
     id: 'cx',
-    category: 'quality',
     brief: `Angle: customer experience.
 The customer is whoever the process serves, external or internal. Look at the process through their eyes: how long they wait, how often they must act or chase, what they are told and when, where they must repeat information, where failures become visible to them, how exceptions are handled.
 Score: experience delivered (100 = fast, effortless, transparent, reliable).
@@ -156,7 +144,6 @@ Sections:
   },
   {
     id: 'roles',
-    category: 'organisation',
     brief: `Angle: roles and responsibilities.
 Derive a RACI matrix from the model and the sources: for each activity who is Responsible, Accountable, Consulted and Informed. Flag activities without a clear accountable role, with several, roles that are overloaded or act as a bottleneck, avoidable hand-offs, unclear decision rights and missing escalation paths.
 Score: clarity and balance of responsibilities (100 = every step has one clear owner, hand-offs are minimal).
@@ -168,7 +155,6 @@ Sections:
   },
   {
     id: 'systems',
-    category: 'organisation',
     brief: `Angle: systems, data and integration.
 Map which systems support which steps. Find manual re-typing between systems, spreadsheets and e-mail used as systems of record, missing integrations, data quality problems, duplicated master data, access problems and steps with no system support.
 Score: quality of system support (100 = integrated, one source of truth, no re-keying).
@@ -180,7 +166,6 @@ Sections:
   },
   {
     id: 'kpi',
-    category: 'organisation',
     brief: `Angle: KPIs and performance measurement.
 Propose a balanced set of indicators for this process covering time, cost, quality, volume, compliance and satisfaction. For each give the definition, the formula, the step where the data originates, the owner and the reporting frequency. Distinguish what can be measured with today's systems from what needs new data capture. Do not invent current values or targets.
 Score: measurability and performance management today (100 = measured, owned and acted upon).
@@ -192,7 +177,6 @@ Sections:
   },
   {
     id: 'maturity',
-    category: 'organisation',
     brief: `Angle: process maturity.
 Rate the process on a five-level scale (1 initial / ad hoc, 2 repeatable, 3 defined and standardised, 4 measured and managed, 5 continuously optimised) for each of these dimensions: Documentation and standardisation; Ownership and governance; Measurement; Technology enablement; Control and compliance; Continuous improvement.
 Score: overall maturity converted to 0–100 (level 1 = 20, level 5 = 100). In "dimensions" report each dimension the same way and state its level in the comment.
@@ -202,7 +186,6 @@ Sections:
   },
   {
     id: 'sop',
-    category: 'documentation',
     brief: `Angle: process documentation (standard operating procedure).
 Write the procedure a new employee could follow. Findings are documentation gaps: what the procedure cannot state because the sources were silent or contradictory.
 Score: completeness of the information available to document the process (100 = everything needed is known).
@@ -217,7 +200,6 @@ Sections:
   },
   {
     id: 'executive',
-    category: 'documentation',
     brief: `Angle: executive overview (a health check across all angles).
 Give leadership a concise, balanced picture: what works well, the most important problems across efficiency, control, compliance, technology and customer experience, and the few priorities that matter most.
 Score: overall health of the process (100 = exemplary).
@@ -230,7 +212,6 @@ Keep findings to the eight most important.`,
   },
   {
     id: 'tobe',
-    category: 'documentation',
     brief: `Angle: redesign proposal (to-be process).
 Propose how the process should run: eliminate steps that add no value, simplify what remains, integrate hand-offs, automate where it pays off. Keep the controls that matter. Be realistic about what the organisation described in the sources can implement.
 Score: quality of the current design (100 = little to redesign).

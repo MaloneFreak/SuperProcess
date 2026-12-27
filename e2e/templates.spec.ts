@@ -60,9 +60,7 @@ test('tells the AI that a report is about a template', async ({ page }) => {
   await setUpWithClaude(page);
   await page.locator('[data-template=sales]').click();
   await page.getByTestId('open-template').click();
-  await page.getByTestId('focus-picker').click();
   await page.locator('[data-focus=cost]').click();
-  await page.keyboard.press('Escape');
   await page.getByTestId('generate-reports').click();
   await expect(page.getByTestId('report-row')).toHaveCount(1, { timeout: 30_000 });
   const context = requests[0].body.messages[0].content[0].text;

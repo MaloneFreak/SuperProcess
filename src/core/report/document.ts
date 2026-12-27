@@ -181,9 +181,9 @@ export function buildReportDocument(report: Report, model: ProcessModel, focusNa
       // A step may have been taken off the map since the report was written.
       const steps = finding.steps.flatMap((step) => nodeName.get(step) ?? []);
       if (steps.length > 0) fields.push([t('report.steps'), steps.join(' · ')]);
-      if (finding.description) fields.push([t('report.findings'), finding.description]);
+      if (finding.description) fields.push([t('report.happens'), finding.description]);
       if (finding.evidence) fields.push([t('report.evidence'), finding.evidence]);
-      if (finding.impact) fields.push([t('report.impact'), finding.impact]);
+      if (finding.impact) fields.push([t('report.why'), finding.impact]);
       if (finding.recommendation) fields.push([t('report.recommendation'), finding.recommendation]);
       blocks.push({
         t: 'finding',

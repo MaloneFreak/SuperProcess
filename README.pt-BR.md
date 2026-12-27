@@ -22,14 +22,14 @@
 2. **Uma IA mapeia o processo.** Ela lê tudo, reconstrói o processo como ele funciona hoje e o escreve como um modelo BPMN 2.0: raias, tarefas, gateways, eventos, participantes externos e fluxos de mensagem, com os sistemas, documentos, prazos e problemas citados em cada etapa.
 3. **O SuperProcess confere e desenha.** O modelo é verificado contra 25 regras BPMN, corrigido quando necessário e diagramado automaticamente, com raias e fluxos ortogonais.
 4. **Você lê o passo a passo.** Ao lado do mapa, o processo é contado em frases numeradas: quem faz o quê, o que acontece quando a resposta é não e onde termina. Clique em um passo para achá-lo no mapa, ou imprima o passo a passo para a equipe.
-5. **Você corrige o que ficou errado.** Clique em uma etapa para mudar o que é feito, quem faz e para onde vai, para acrescentar uma etapa ou pergunta que faltou, ou para excluir. O mapa se redesenha sozinho e toda correção pode ser desfeita. Não precisa de IA nem de conhecer BPMN. Ou escreva o que está errado com as suas palavras, ou responda a uma pergunta que a reunião deixou em aberto: a IA prepara a correção, você compara o mapa antes e depois, e ele só muda se você aceitar.
+5. **Você acerta o que falta e corrige o que ficou errado.** Uma lista diz em palavras simples o que o mapa ainda não responde, como uma etapa em que o trabalho fica parado ou uma pergunta que a reunião deixou em aberto. Clique em uma etapa para mudar o que é feito, quem faz e para onde vai, para acrescentar uma etapa ou pergunta que faltou, ou para excluir. O mapa se redesenha sozinho e toda correção pode ser desfeita. Não precisa de IA nem de conhecer BPMN. Ou escreva o que está errado com as suas palavras, ou responda a uma pergunta que a reunião deixou em aberto: a IA prepara a correção, você compara o mapa antes e depois, e ele só muda se você aceitar.
 6. **Você salva** em Visio, BPMN 2.0, draw.io, SVG, PNG ou PDF.
-7. **Você pede relatórios.** Escolha um ou vários focos (redução de custos, lacunas de compliance, auditabilidade, riscos e controles, proteção de dados, automação e mais 12, ou descreva o seu). Os relatórios são escritos em paralelo e salvos em Word, PDF, HTML ou Markdown.
+7. **Você diz o que quer descobrir.** Onde dá para gastar menos, onde o trabalho fica parado, o que pode dar errado, quem faz o quê, um manual para treinar alguém novo e mais 13 temas, ou a sua própria pergunta. A IA escreve um relatório para cada um, em linguagem do dia a dia, salvo em Word, PDF, HTML ou Markdown.
 
 | | |
 |---|---|
 | ![Tela inicial](docs/screenshots/home.png) | ![Relatórios sendo escritos em paralelo](docs/screenshots/reports-progress.png) |
-| ![Um relatório](docs/screenshots/report.png) | ![Modo escuro com a checagem BPMN](docs/screenshots/result-dark.png) |
+| ![Um relatório](docs/screenshots/report.png) | ![Modo escuro com a lista do que falta acertar](docs/screenshots/result-dark.png) |
 
 ## Como usar
 
@@ -98,25 +98,29 @@ Modelos maiores mapeiam processos com mais precisão e escrevem relatórios melh
 | BPMN 2.0 `.bpmn` | Modelo semântico e layout do diagrama para Camunda, Bizagi, Signavio, bpmn.io e outras ferramentas BPMN |
 | draw.io `.drawio` | Formas BPMN nativas dentro de raias de verdade; também abre no Lucidchart e no Confluence |
 | SVG, PNG, PDF | O diagrama como imagem ou página para imprimir |
-| Relatórios | Word, PDF, HTML ou Markdown, com o mapa do processo destacando as etapas que têm achados |
+| Relatórios | Word, PDF, HTML ou Markdown, com o mapa do processo destacando as etapas que têm algo a melhorar |
 
 ## Relatórios
 
-Cada relatório traz resumo executivo, uma nota com o seu detalhamento, números-chave, achados com severidade, evidência citada do seu material, impacto e recomendação, as tabelas de análise próprias do foco (matriz de riscos e controles, matriz RACI, catálogo de KPIs…), um plano de ação e as perguntas em aberto.
+Você escolhe o que quer descobrir. Os relatórios são escritos para o dono da empresa, em linguagem do dia a dia. Cada um traz um resumo curto, uma nota com o seu detalhamento, o que foi encontrado (o que acontece, como sabemos, por que isso importa e o que fazer), as tabelas próprias do tema, um plano em ordem e as perguntas em aberto.
 
-| Eficiência e custos | Governança, riscos e compliance | Qualidade e experiência | Organização e sistemas | Documentação e estratégia |
-|---|---|---|---|---|
-| Redução de custos | Lacunas de compliance | Qualidade e prevenção de erros | Papéis e responsabilidades (RACI) | Documentação do processo (POP) |
-| Análise Lean de desperdícios | Auditabilidade | Experiência do cliente | Sistemas e dados | Visão executiva |
-| Gargalos e tempo de ciclo | Riscos e controles internos | | KPIs e medição | Proposta de redesenho (to-be) |
-| Oportunidades de automação e IA | Proteção de dados (LGPD / GDPR) | | Maturidade do processo | |
-| | Continuidade e resiliência | | | |
+| O que você descobre | Também chamado de | O que você descobre | Também chamado de |
+|---|---|---|---|
+| Onde dá para gastar menos | Redução de custos | As regras que faltam cumprir | Compliance |
+| Onde o trabalho fica parado | Gargalos | O que dá para comprovar depois | Auditoria |
+| O que pode dar errado | Riscos e controles | E se alguém ou algo faltar | Continuidade |
+| Quem faz o quê | Papéis e responsabilidades (RACI) | Onde nascem os erros | Qualidade |
+| Manual para treinar alguém novo | Procedimento (POP) | Os sistemas e planilhas usados | Sistemas e dados |
+| O que dá para automatizar | Automação e IA | Como saber se está indo bem | Indicadores (KPIs) |
+| Como o cliente vê | Experiência do cliente | O quanto já está organizado | Maturidade |
+| Cuidado com dados pessoais | LGPD / GDPR | Um retrato geral | Visão executiva |
+| O que é feito à toa | Análise Lean | Como poderia funcionar melhor | Redesenho (to-be) |
 
-O **foco personalizado** permite descrever qualquer outro ângulo com as suas palavras. Os relatórios podem ser escritos em um idioma diferente do diagrama.
+Também dá para fazer **outra pergunta** com as suas palavras. Os relatórios podem ser escritos em um idioma diferente do diagrama.
 
 ## Checagem de qualidade BPMN
 
-Todo modelo é verificado quanto a erros (falta de evento de início ou fim, becos sem saída, etapas inalcançáveis, eventos mal usados), a violações de boas práticas de modelagem (gateways que unem e dividem ao mesmo tempo, decisões sem rótulo, divisões implícitas) e à legibilidade. O resultado é uma nota e uma lista clicável; as correções aplicadas automaticamente também são listadas.
+Todo modelo é verificado quanto a erros (falta de evento de início ou fim, becos sem saída, etapas inalcançáveis, eventos mal usados), a violações de boas práticas de modelagem (gateways que unem e dividem ao mesmo tempo, decisões sem rótulo, divisões implícitas) e à legibilidade. O que alguém que conhece o trabalho pode resolver é perguntado em palavras simples em **Falta acertar**, junto com as perguntas que o material deixou em aberto. A nota, a lista completa e as correções automáticas ficam a um clique, no mesmo lugar, para quem conhece BPMN.
 
 ## Privacidade
 
@@ -156,7 +160,7 @@ npm run desktop
 | `src/core/layout` | Layout automático com raias e roteamento ortogonal |
 | `src/core/render` | Símbolos BPMN e o renderizador SVG |
 | `src/core/export`, `src/core/import` | Leitores e gravadores de todos os formatos de arquivo |
-| `src/core/report` | Focos de relatório, estrutura do relatório e os seus gravadores |
+| `src/core/report` | Temas de relatório, estrutura do relatório e os seus gravadores |
 | `src/ai` | Provedores (Claude pelo SDK oficial, compatíveis com OpenAI, Ollama), prompts e o pipeline de análise |
 | `src/ui`, `src/state` | A interface em React e o seu estado |
 | `electron` | O programa de desktop |

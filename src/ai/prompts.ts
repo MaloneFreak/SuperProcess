@@ -365,6 +365,15 @@ ${JSON.stringify(stats)}
 ${sourcesBlock(sources, userNotes)}`;
 }
 
+/** Last in the request: at the top, among the other rules, small models pass over it and write like the brief. */
+const PLAIN_WORDS = `Write the report for the owner of a small or medium company. They know their business and have never read a management report. The brief above is in the language of consultants: keep what it asks for, but do not copy its words.
+- Every heading, dimension, table header, category and sentence is in the words the owner would use when talking to their team. For example: "Segregation of duties" becomes "Who asks and who approves"; "Preventive controls" becomes "What stops a mistake before it happens"; "Risk and control matrix" becomes "What can go wrong, and what is there to stop it"; "mitigate the risk of fraud" becomes "make cheating harder"; "bottleneck in the approval flow" becomes "everybody waits for the manager"; "lack of traceability" becomes "nobody can tell afterwards who approved it".
+- Do not use the words of process maps either (gateway, lane, node, event, flow), also not in "evidence": say "after the check, Purchasing sorts it out with the supplier", not "the flow goes from the gateway to the task in the purchasing lane". When a term cannot be avoided, such as the name of a law, say in a few words what it means.
+- Short sentences, one idea in each. Say who does what.
+- The title of a finding is a full sentence that says what happens, such as "Every purchase waits for the manager, even small ones". "impact" says what that costs the company. "recommendation" is something a small team can do, with who does it.
+- Plain does not mean vague: keep the names, numbers, rules and quotes.
+- When the user's own instructions name another reader, write for that reader instead.`;
+
 export function reportPrompt(focus: Focus | null, instructions: string): string {
   const extra = instructions.trim();
   if (!focus) {
@@ -375,11 +384,11 @@ ${extra}
 Choose three to five dimensions that fit this angle, score the process against it (100 = exemplary), and structure the sections so they answer what the user asked for, with tables where a matrix or list helps.
 </analysis_brief>
 
-Write the report.`;
+${PLAIN_WORDS}`;
   }
   return `<analysis_brief>
 ${focus.brief}
 </analysis_brief>${extra ? `\n\n<additional_instructions>\n${extra}\n</additional_instructions>` : ''}
 
-Write the report.`;
+${PLAIN_WORDS}`;
 }

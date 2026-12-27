@@ -22,14 +22,14 @@
 2. **An AI maps the process.** It reads everything, reconstructs the process as it runs today and writes it as a BPMN 2.0 model: lanes, tasks, gateways, events, external parties and message flows, with the systems, documents, durations and pain points mentioned for each step.
 3. **SuperProcess checks and draws it.** The model is checked against 25 BPMN rules, compared rule by rule with what was said in the meeting, corrected where needed, and laid out automatically with swimlanes and orthogonal flows.
 4. **You read it as steps.** Next to the map, the process is told in numbered sentences: who does what, what happens when the answer is no, and where it ends. Click a step to find it on the map, or print the steps for the team.
-5. **You correct what it got wrong.** Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN. Or write what is wrong in your own words, or answer one of the questions the meeting left open: the AI works out the correction, you compare the map before and after, and it changes only if you accept.
+5. **You settle what is missing and correct what is wrong.** A list says in plain words what the map does not answer yet, such as a step where the work stops or a question the meeting left open. Click a step to change what is done, who does it and where it leads, to add a step or a question that is missing, or to delete one. The map is laid out again by itself, and every correction can be undone. This needs no AI and no knowledge of BPMN. Or write what is wrong in your own words, or answer one of the questions the meeting left open: the AI works out the correction, you compare the map before and after, and it changes only if you accept.
 6. **You save it** as Visio, BPMN 2.0, draw.io, SVG, PNG or PDF.
-7. **You ask for reports.** Pick one or several angles (cost reduction, compliance gaps, auditability, risk and control, data protection, automation and 12 more, or describe your own). The reports are written in parallel and saved as Word, PDF, HTML or Markdown.
+7. **You ask what you want to find out.** Where you can spend less, where the work gets stuck, what can go wrong, who does what, a guide for training someone new, and 13 more themes, or your own question. The AI writes a report on each, in everyday words, saved as Word, PDF, HTML or Markdown.
 
 | | |
 |---|---|
 | ![Start screen](docs/screenshots/home.png) | ![Reports being written in parallel](docs/screenshots/reports-progress.png) |
-| ![A report](docs/screenshots/report.png) | ![Dark mode with the BPMN check](docs/screenshots/result-dark.png) |
+| ![A report](docs/screenshots/report.png) | ![Dark mode with the list of what is still missing](docs/screenshots/result-dark.png) |
 
 ## Use it
 
@@ -102,25 +102,29 @@ The answers of the AI are kept on your computer until the analysis is finished, 
 | BPMN 2.0 `.bpmn` | Semantic model and diagram layout for Camunda, Bizagi, Signavio, bpmn.io and other BPMN tools |
 | draw.io `.drawio` | Native BPMN shapes inside real swimlane containers; also opens in Lucidchart and Confluence |
 | SVG, PNG, PDF | The diagram as an image or a printable page |
-| Reports | Word, PDF, HTML or Markdown, with the process map highlighting the steps that have findings |
+| Reports | Word, PDF, HTML or Markdown, with the process map highlighting the steps that have something to improve |
 
 ## Reports
 
-Each report contains an executive summary, a score with its breakdown, key figures, findings with severity, evidence quoted from your material, impact and recommendation, the analysis tables that belong to the angle (a risk and control matrix, a RACI matrix, a KPI catalogue, …), an action plan and the open questions.
+You pick what you want to find out. The reports are written for the owner of the company, in everyday words. Each one has a short summary, a score with its breakdown, what was found (what happens, how we know, why it matters and what to do), the tables that belong to the theme, a plan in order and the questions still open.
 
-| Efficiency and cost | Governance, risk and compliance | Quality and experience | Organisation and systems | Documentation and strategy |
-|---|---|---|---|---|
-| Cost reduction | Compliance gaps | Quality and error-proofing | Roles and responsibilities (RACI) | Process documentation (SOP) |
-| Lean waste analysis | Auditability | Customer experience | Systems and data | Executive overview |
-| Bottlenecks and lead time | Risk and internal control | | KPIs and measurement | Redesign proposal (to-be) |
-| Automation and AI opportunities | Data protection (LGPD / GDPR) | | Process maturity | |
-| | Continuity and resilience | | | |
+| What you find out | Known as | What you find out | Known as |
+|---|---|---|---|
+| Where you can spend less | Cost reduction | Which rules are not being met | Compliance |
+| Where the work gets stuck | Bottlenecks | What you can prove later | Auditability |
+| What can go wrong | Risks and controls | If someone or something is missing | Continuity |
+| Who does what | Roles and responsibilities (RACI) | Where mistakes start | Quality |
+| A guide for training someone new | Procedure (SOP) | The systems and spreadsheets in use | Systems and data |
+| What can be automated | Automation and AI | How to tell if it is going well | Indicators (KPIs) |
+| How the customer sees it | Customer experience | How organised it already is | Maturity |
+| Care with personal data | GDPR / LGPD | The big picture | Executive overview |
+| What is done for nothing | Lean analysis | How it could work better | Redesign (to-be) |
 
-A **custom focus** lets you describe any other angle in your own words. Reports can be written in a language different from the diagram's.
+You can also ask **another question** in your own words. Reports can be written in a language different from the diagram's.
 
 ## BPMN quality check
 
-Every model is checked for errors (missing start or end events, dead ends, unreachable steps, misused events), for violations of modelling conventions (gateways that split and merge at once, unlabelled decisions, implicit splits) and for readability. The result is a score and a list you can click through; corrections applied automatically are listed as well.
+Every model is checked for errors (missing start or end events, dead ends, unreachable steps, misused events), for violations of modelling conventions (gateways that split and merge at once, unlabelled decisions, implicit splits) and for readability. What somebody who knows the work can settle is asked in plain words under **To settle**, next to the questions the material left open. The score, the whole list and the corrections applied automatically are one click away in the same place, for those who know BPMN.
 
 ## Privacy
 
@@ -160,7 +164,7 @@ npm run desktop
 | `src/core/layout` | Swimlane-aware automatic layout and orthogonal routing |
 | `src/core/render` | BPMN symbols and the SVG renderer |
 | `src/core/export`, `src/core/import` | Readers and writers for every file format |
-| `src/core/report` | Report angles, report structure and its writers |
+| `src/core/report` | Report themes, report structure and its writers |
 | `src/ai` | Providers (Claude through the official SDK, OpenAI-compatible, Ollama), prompts and the analysis pipeline |
 | `src/ui`, `src/state` | The React interface and its state |
 | `electron` | The desktop shell |

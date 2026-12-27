@@ -51,9 +51,8 @@ test('reloading while reports are written warns first and keeps the requests', a
     void dialog.accept();
   });
   options.delay = 60_000;
-  await page.getByTestId('focus-picker').click();
+  await page.getByTestId('more-focuses').click();
   for (const focus of ['cost', 'audit']) await page.locator(`[data-focus=${focus}]`).click();
-  await page.keyboard.press('Escape');
   await page.getByTestId('generate-reports').click();
   await expect(page.getByTestId('report-job')).toHaveCount(2);
 

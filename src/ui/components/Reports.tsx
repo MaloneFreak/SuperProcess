@@ -1,12 +1,12 @@
 /** Choosing report angles, generating several reports at once, viewing and saving them. */
 import { Check, ChevronDown, CircleAlert, Download, Eye, FileText, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OUTPUT_LANGUAGES } from '../../ai/prompts';
 import { isConfigured } from '../../ai/registry';
 import { exportReport, zipFiles, type ReportFormat } from '../../core/export';
 import type { DiagramLayout } from '../../core/layout/layout';
-import { CUSTOM_FOCUS_ID, FOCUSES, FOCUS_CATEGORIES } from '../../core/report/focuses';
+import { COMMON_FOCUS_IDS, CUSTOM_FOCUS_ID, FOCUSES } from '../../core/report/focuses';
 import { REPORT_CSS, blocksToHtml, buildReportDocument, findingHighlights, formatDate } from '../../core/report/document';
 import type { Report } from '../../core/report/types';
 import { renderSvg } from '../../core/render/svg';
@@ -33,85 +33,52 @@ function useFocusName(): (focusId: string, language?: string) => string {
 
 function FocusPicker({ selected, onToggle }: { selected: Set<string>; onToggle: (id: string) => void }): ReactNode {
   const { t } = useTranslation();
+  const focusName = useFocusName();
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent): void => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const Option = ({ id, name, description }: { id: string; name: string; description: string }): ReactNode => {
-    const checked = selected.has(id);
-    return (
-      <button
-        type="button"
-        role="option"
-        aria-selected={checked}
-        data-focus={id}
-        onClick={() => onToggle(id)}
-        className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-panel2"
-      >
-        <span
-          className={cx(
-            'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border',
-            checked ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-panel',
-          )}
-        >
-          {checked && <Check size={13} strokeWidth={3} />}
-        </span>
-        <span className="min-w-0">
-          <span className="block text-[13.5px] font-medium">{name}</span>
-          <span className="block text-xs leading-snug text-muted">{description}</span>
-        </span>
-      </button>
-    );
-  };
+  const others = FOCUSES.map((focus) => focus.id).filter((id) => !COMMON_FOCUS_IDS.includes(id));
+  // A theme that was chosen stays in view when the others are folded away.
+  const ids = [...COMMON_FOCUS_IDS, ...[...others, CUSTOM_FOCUS_ID].filter((id) => open || selected.has(id))];
 
   return (
-    <div ref={box} className="relative">
+    <div>
+      <div role="group" aria-label={t('reports.question')} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {ids.map((id) => {
+          const checked = selected.has(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={checked}
+              data-focus={id}
+              onClick={() => onToggle(id)}
+              className={cx('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors', checked ? 'border-accent bg-accent-soft' : 'border-line-strong bg-panel hover:bg-panel2')}
+            >
+              <span
+                className={cx(
+                  'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border',
+                  checked ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-panel',
+                )}
+              >
+                {checked && <Check size={13} strokeWidth={3} />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm leading-snug font-semibold">{focusName(id)}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">{id === CUSTOM_FOCUS_ID ? t('reports.customDescription') : t(`focus.${id}.description`)}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
       <button
         type="button"
-        aria-haspopup="listbox"
         aria-expanded={open}
-        data-testid="focus-picker"
+        data-testid="more-focuses"
         onClick={() => setOpen(!open)}
-        className="flex h-11 w-full items-center gap-2 rounded-[10px] border border-line-strong bg-panel px-3.5 text-left text-sm hover:bg-panel2"
+        className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[13.5px] font-medium text-accent hover:underline"
       >
-        <Sparkles size={16} className="shrink-0 text-accent" />
-        <span className={cx('min-w-0 flex-1 truncate', selected.size === 0 && 'text-muted')}>
-          {selected.size === 0 ? t('reports.choose') : t('reports.selected', { count: selected.size })}
-        </span>
-        <ChevronDown size={16} className={cx('shrink-0 text-muted transition-transform', open && 'rotate-180')} />
+        {open ? t('reports.fewer') : t('reports.more', { count: others.length })}
+        <ChevronDown size={15} className={cx('transition-transform', open && 'rotate-180')} />
       </button>
-      {open && (
-        <div role="listbox" aria-multiselectable="true" className="absolute z-30 mt-2 max-h-[440px] w-full min-w-[320px] animate-rise overflow-y-auto rounded-xl border border-line bg-panel p-2 shadow-pop">
-          {FOCUS_CATEGORIES.map((category) => (
-            <div key={category} className="mb-1">
-              <div className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-faint uppercase">
-                {t(`reports.cat${category[0].toUpperCase()}${category.slice(1)}`)}
-              </div>
-              {FOCUSES.filter((focus) => focus.category === category).map((focus) => (
-                <Option key={focus.id} id={focus.id} name={t(`focus.${focus.id}.name`)} description={t(`focus.${focus.id}.description`)} />
-              ))}
-            </div>
-          ))}
-          <div className="mt-1 border-t border-line pt-1">
-            <Option id={CUSTOM_FOCUS_ID} name={t('reports.customName')} description={t('reports.customDescription')} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -214,7 +181,7 @@ export function ReportsPanel({ analysis, layout }: { analysis: Analysis; layout:
     <section className="rounded-2xl border border-line bg-panel p-5 shadow-card sm:p-6" data-testid="reports">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">{t('reports.title')}</h2>
+          <h2 className="text-lg font-semibold">{t('reports.question')}</h2>
           <p className="mt-0.5 max-w-3xl text-[13.5px] text-muted">{t('reports.subtitle')}</p>
         </div>
         {analysis.reports.length > 1 && (
@@ -224,18 +191,12 @@ export function ReportsPanel({ analysis, layout }: { analysis: Analysis; layout:
         )}
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="mt-5">
+        <FocusPicker selected={selected} onToggle={toggle} />
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="space-y-3">
-          <FocusPicker selected={selected} onToggle={toggle} />
-          {selected.size > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {[...selected].map((id) => (
-                <button key={id} type="button" onClick={() => toggle(id)} className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pr-2 pl-3 text-xs font-medium text-accent hover:opacity-80">
-                  {focusName(id)} <X size={13} />
-                </button>
-              ))}
-            </div>
-          )}
           {selected.has(CUSTOM_FOCUS_ID) && (
             <Textarea rows={3} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t('reports.customPlaceholder')} data-testid="custom-focus" />
           )}

@@ -1,8 +1,7 @@
-/** The result of an analysis: diagram, BPMN check, notes, saving and reports. */
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, Printer, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
+/** The result of an analysis: diagram, steps, what is still missing, saving and reports. */
+import { ArrowLeft, ChevronDown, Download, Pencil, Printer, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { isConfigured } from '../../ai/registry';
 import { exportDiagram, type DiagramFormat } from '../../core/export';
 import { layoutProcess } from '../../core/layout/layout';
@@ -11,9 +10,9 @@ import { strandedNodes } from '../../core/model/edit';
 import { tellStory } from '../../core/model/story';
 import { storyPage, storyText } from '../../core/model/storyText';
 import { computeStats } from '../../core/model/stats';
-import type { Repair } from '../../core/model/normalize';
+import { pendingPoints } from '../../core/model/pending';
 import { isActivity, type ProcessModel } from '../../core/model/types';
-import { validateModel, type Severity } from '../../core/model/validate';
+import { validateModel } from '../../core/model/validate';
 import { formatDate } from '../../core/report/document';
 import { renderSvg } from '../../core/render/svg';
 import { DIAGRAM_STYLES, getTheme, type DiagramStyle } from '../../core/render/theme';
@@ -26,21 +25,13 @@ import { editMap, findAnalysis, navigate, stepThroughEdits, storeUnsaved, toast,
 import { DIAGRAM_FORMATS, isDark, useSettings } from '../../state/settings';
 import { CorrectionBar, ProposalPanel, useCorrection } from '../components/Correction';
 import { DiagramViewer } from '../components/DiagramViewer';
+import { PendingPanel } from '../components/PendingPanel';
 import { ReportsPanel } from '../components/Reports';
 import { StepList } from '../components/StepList';
 import { StepPanel } from '../components/StepPanel';
-import { Badge, Button, Card, Notice, Segmented, Spinner, type Tone } from '../components/ui';
+import { Badge, Button, Card, ListBlock, Notice, Segmented, Spinner } from '../components/ui';
 
-type Tab = 'steps' | 'overview' | 'quality' | 'notes' | 'step';
-
-/** What a correction did, with the node types by the names the user knows. */
-function repairText(t: TFunction, { code, params }: Repair): string {
-  if (code !== 'typeCoerced') return t(`repair.${code}`, params);
-  return t('repair.typeCoerced', { ...params, from: t(`nodeType.${params.from}`), to: t(`nodeType.${params.to}`) });
-}
-
-const SEVERITY_TONE: Record<Severity, Tone> = { error: 'bad', warning: 'warn', info: 'info' };
-const SEVERITY_ICON = { error: CircleAlert, warning: TriangleAlert, info: Info };
+type Tab = 'steps' | 'pending' | 'overview' | 'step';
 
 function SaveButton({ analysis, onSave, busy }: { analysis: Analysis; onSave: (format: DiagramFormat) => void; busy: boolean }): ReactNode {
   const { t } = useTranslation();
@@ -97,27 +88,6 @@ function Stat({ label, value }: { label: string; value: number }): ReactNode {
   );
 }
 
-function ListBlock({ title, items }: { title: string; items: string[] }): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <div>
-      <h3 className="mb-1.5 text-[13px] font-semibold">{title}</h3>
-      {items.length === 0 ? (
-        <p className="text-[13px] text-faint">{t('common.none')}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {items.map((item, i) => (
-            <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-muted">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" />
-              {item}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function ResultPage({ id }: { id: string }): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
@@ -167,6 +137,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const { proposal } = correction;
   const layout = useMemo(() => (model ? layoutProcess(model) : null), [model]);
   const validation = useMemo(() => (model ? validateModel(model) : null), [model]);
+  const points = useMemo(() => (model && validation ? pendingPoints(model, validation.issues) : []), [model, validation]);
   const stats = useMemo(() => (model ? computeStats(model) : null), [model]);
   const dark = isDark(settings.theme);
   const theme = getTheme(settings.diagramStyle, dark);
@@ -316,16 +287,11 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   };
   const ready = isConfigured(settings.ai);
   const selectedNode = model.nodes.find((node) => node.id === selected);
-  const findings = validation.issues.length;
+  const pending = points.length + model.openQuestions.length;
   const tabs: { id: Tab; label: string; badge?: ReactNode }[] = [
     { id: 'steps', label: t('result.tabSteps') },
+    { id: 'pending', label: t('pending.title'), badge: pending > 0 && <Badge tone="warn">{pending}</Badge> },
     { id: 'overview', label: t('result.tabOverview') },
-    {
-      id: 'quality',
-      label: t('result.tabQuality'),
-      badge: <Badge tone={validation.counts.error > 0 ? 'bad' : validation.counts.warning > 0 ? 'warn' : 'ok'}>{validation.score}</Badge>,
-    },
-    { id: 'notes', label: t('result.tabNotes') },
     { id: 'step', label: t('result.tabStep') },
   ];
 
@@ -520,68 +486,17 @@ export function ResultPage({ id }: { id: string }): ReactNode {
                   </>
                 )}
 
-                {tab === 'quality' && (
-                  <>
-                    <div className="flex items-center gap-4 rounded-xl border border-line bg-panel2 px-4 py-3">
-                      <div className={cx('text-4xl font-bold tabular-nums', validation.counts.error > 0 ? 'text-bad' : validation.score >= 85 ? 'text-ok' : 'text-warn')} data-testid="bpmn-score">
-                        {validation.score}
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold">{t('result.qualityScore')}</div>
-                        <div className="text-xs text-muted">{t('result.qualityChecked', { count: validation.rulesChecked })}</div>
-                      </div>
-                    </div>
-                    {findings === 0 ? (
-                      <p className="flex items-center gap-2 text-[13px] font-medium text-ok">
-                        <Check size={16} /> {t('result.qualityClean')}
-                      </p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {validation.issues.map((issue, i) => {
-                          const Icon = SEVERITY_ICON[issue.severity];
-                          return (
-                            <li key={i}>
-                              <button
-                                type="button"
-                                disabled={issue.nodeIds.length === 0}
-                                onClick={() => setSelected(issue.nodeIds[0] ?? null)}
-                                className="flex w-full items-start gap-2.5 rounded-xl border border-line px-3 py-2.5 text-left enabled:hover:bg-panel2"
-                              >
-                                <Icon size={16} className={cx('mt-0.5 shrink-0', issue.severity === 'error' ? 'text-bad' : issue.severity === 'warning' ? 'text-warn' : 'text-info')} />
-                                <span className="min-w-0 flex-1 text-[13px] leading-relaxed">{t(`validation.${issue.code}`, issue.params)}</span>
-                                <Badge tone={SEVERITY_TONE[issue.severity]}>{t(`result.severity${issue.severity[0].toUpperCase()}${issue.severity.slice(1)}`)}</Badge>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                    {corrections.length > 0 && <ListBlock title={t('result.repairsTitle')} items={corrections.map((repair) => repairText(t, repair))} />}
-                  </>
-                )}
-
-                {tab === 'notes' && (
-                  <>
-                    {ready && model.openQuestions.length > 0 ? (
-                      <div>
-                        <h3 className="text-[13px] font-semibold">{t('result.openQuestions')}</h3>
-                        <p className="mt-1 mb-2.5 text-[13px] leading-relaxed text-muted">{t('correct.questionsHint')}</p>
-                        <ul className="space-y-2">
-                          {model.openQuestions.map((question, i) => (
-                            <li key={i} className={cx('flex items-center gap-3 rounded-xl border px-3 py-2.5', question === correction.question ? 'border-accent' : 'border-line')}>
-                              <span className="min-w-0 flex-1 text-[13px] leading-relaxed">{question}</span>
-                              <Button size="sm" onClick={() => correction.answer(question)} data-testid="reply">
-                                {t('correct.reply')}
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : (
-                      <ListBlock title={t('result.openQuestions')} items={model.openQuestions} />
-                    )}
-                    <ListBlock title={t('result.assumptions')} items={model.assumptions} />
-                  </>
+                {tab === 'pending' && (
+                  <PendingPanel
+                    model={model}
+                    points={points}
+                    validation={validation}
+                    repairs={corrections}
+                    answering={correction.question}
+                    onAnswer={ready ? correction.answer : undefined}
+                    onShow={setSelected}
+                    onCorrect={select}
+                  />
                 )}
 
                 {tab === 'step' && (selectedNode ? <StepPanel key={selectedNode.id} node={selectedNode} analysis={analysis} onCorrect={(change, done) => void correct(change, done)} /> : <p className="text-[13px] text-muted">{t('result.stepHint')}</p>)}

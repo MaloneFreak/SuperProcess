@@ -40,7 +40,7 @@ test.beforeEach(({ page }) => {
 test('answers an open question, compares before and after, and accepts', async ({ page }) => {
   const seen = await mockAnthropic(page, { corrections: [REJECTED, REJECTED] });
   await openMap(page);
-  await page.locator('[data-tab=notes]').click();
+  await page.locator('[data-tab=pending]').click();
   await expect(page.getByTestId('reply')).toHaveCount(3);
   await page.getByTestId('reply').first().click();
   await expect(page.getByTestId('correct-label')).toContainText('rejects an invoice?');
@@ -107,7 +107,7 @@ test('says when nothing would change, when the AI fails, and can be stopped', as
   await expect(page.getByTestId('drop-question')).toHaveCount(0);
 
   // A question that is settled can leave the list without changing the map.
-  await page.locator('[data-tab=notes]').click();
+  await page.locator('[data-tab=pending]').click();
   await page.getByTestId('reply').nth(1).click();
   await write('Nobody, it waits.');
   await page.getByTestId('drop-question').click();
@@ -129,7 +129,7 @@ test('leads to the AI settings when none is connected', async ({ page }) => {
   await setUpWithoutAi(page);
   await page.getByTestId('open-sample').click();
   await expect(page.getByTestId('correct-text')).toHaveCount(0);
-  await page.locator('[data-tab=notes]').click();
+  await page.locator('[data-tab=pending]').click();
   await expect(page.getByTestId('reply')).toHaveCount(0);
   // On a phone the page stays as wide as the screen.
   await page.setViewportSize({ width: 390, height: 800 });
