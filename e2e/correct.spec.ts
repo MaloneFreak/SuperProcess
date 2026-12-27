@@ -89,6 +89,8 @@ test('answers an open question, compares before and after, and accepts', async (
   await expect(nodes(page)).toHaveCount(24);
   await expect(page.getByTestId('reply')).toHaveCount(3);
   await page.getByTestId('redo').click();
+  // What is on screen has been stored.
+  await expect(nodes(page)).toHaveCount(26);
   await page.reload();
   await expect(nodes(page)).toHaveCount(26);
 });
