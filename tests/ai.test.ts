@@ -583,7 +583,7 @@ describe('registry', () => {
 
   it('prefers the models named for a provider when its list has them', () => {
     const { preferred } = providerInfo('gemini');
-    expect(suggestModel(['antigravity-preview-09-2026', 'gemini-9-pro', 'gemini-flash-latest'], preferred)).toBe('gemini-flash-latest');
+    expect(suggestModel(['antigravity-preview-09-2026', 'gemini-9-pro', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'], preferred)).toBe('gemini-3.5-flash-lite');
     expect(suggestModel(['gemini-2.5-flash', 'gemini-2.5-pro'], preferred)).toBe('gemini-2.5-pro');
   });
 });

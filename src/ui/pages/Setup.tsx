@@ -1,13 +1,15 @@
-/** First-run setup: language and appearance, then the AI connection. */
-import { ArrowLeft, ArrowRight, Check, Monitor, Moon, Sun } from 'lucide-react';
+/** First-run setup: language and appearance, then the AI connection. Also where a user without an AI comes back to connect one. */
+import { ArrowLeft, ArrowRight, Check, Monitor, Moon, Play, Sun } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultConfig, isConfigured, providerInfo } from '../../ai/registry';
 import type { ProviderConfig } from '../../ai/types';
 import { cx } from '../../lib/util';
-import { navigate } from '../../state/session';
+import { sampleTranscript } from '../../samples/sample';
+import { navigate, startAnalysis } from '../../state/session';
 import { UI_LANGUAGES, useSettings, type ThemeMode, type UiLanguage } from '../../state/settings';
 import { AiConfig } from '../components/AiConfig';
+import { FreeAiNotice, GeminiSteps, ProtectedAi, StepTitle } from '../components/FreeAi';
 import { Button, Card, Field, Logo, Segmented, Select } from '../components/ui';
 
 export function ThemeSwitch(): ReactNode {
@@ -42,10 +44,16 @@ export function LanguageSelect(): ReactNode {
   );
 }
 
+/** The ways through the AI step. Everything but `all` leads to a free or a private AI. */
+type AiView = 'notice' | 'protected' | 'free' | 'paid' | 'all';
+
 export function SetupPage(): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
-  const [step, setStep] = useState(0);
+  // Someone who skipped the AI has already chosen a language.
+  const [returning] = useState(settings.onboarded);
+  const [step, setStep] = useState(returning ? 1 : 0);
+  const [view, setView] = useState<AiView>(settings.ai.provider === 'demo' ? 'notice' : 'all');
   const [draft, setDraft] = useState<ProviderConfig>(() => (settings.ai.provider === 'demo' ? defaultConfig('anthropic') : settings.ai));
   const [skipped, setSkipped] = useState(false);
   const steps = [t('setup.stepWelcome'), t('setup.stepAi'), t('setup.stepReady')];
@@ -54,6 +62,21 @@ export function SetupPage(): ReactNode {
     if (!skipped) settings.setAi(draft);
     settings.update({ onboarded: true });
     navigate({ name: 'home' });
+  };
+  const leaveAi = (): void => (returning ? navigate({ name: 'home' }) : setStep(0));
+  const skip = (): void => {
+    if (returning) return navigate({ name: 'home' });
+    setSkipped(true);
+    setStep(2);
+  };
+  const connected = (config: ProviderConfig): void => {
+    setDraft(config);
+    setSkipped(false);
+    setStep(2);
+  };
+  const mapSample = (): void => {
+    finish();
+    void startAnalysis({ sources: [sampleTranscript(settings.uiLanguage)], notes: '', format: settings.diagramFormat });
   };
 
   return (
@@ -80,7 +103,7 @@ export function SetupPage(): ReactNode {
         ))}
       </ol>
 
-      <Card className="animate-rise p-6 sm:p-8" key={step}>
+      <Card className="animate-rise p-6 sm:p-8" key={`${step}${view}`}>
         {step === 0 && (
           <div className="space-y-6">
             <div>
@@ -102,25 +125,36 @@ export function SetupPage(): ReactNode {
           </div>
         )}
 
-        {step === 1 && (
+        {step === 1 && view === 'notice' && (
+          <FreeAiNotice onBack={leaveAi} onContinue={() => setView('free')} onProtected={() => setView('protected')} onOther={() => setView('all')} onSkip={skip} />
+        )}
+        {step === 1 && view === 'protected' && (
+          <ProtectedAi
+            onBack={() => setView('notice')}
+            onPaid={() => setView('paid')}
+            onLocal={() => {
+              setDraft(settings.aiByProvider.ollama ?? defaultConfig('ollama'));
+              setView('all');
+            }}
+          />
+        )}
+        {step === 1 && (view === 'free' || view === 'paid') && (
+          <GeminiSteps paid={view === 'paid'} initialKey={draft.provider === 'gemini' ? draft.apiKey : ''} onBack={() => setView(view === 'paid' ? 'protected' : 'notice')} onConnected={connected} />
+        )}
+
+        {step === 1 && view === 'all' && (
           <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">{t('setup.aiTitle')}</h1>
-              <p className="mt-2 leading-relaxed text-muted">{t('setup.aiText')}</p>
-            </div>
+            <StepTitle title={t('setup.aiTitle')} text={t('setup.aiText')} />
             <AiConfig value={draft} onChange={setDraft} />
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
-              <Button variant="ghost" onClick={() => setStep(0)} icon={<ArrowLeft size={16} />}>
+              <Button variant="ghost" onClick={() => (settings.ai.provider === 'demo' ? setView('notice') : leaveAi())} icon={<ArrowLeft size={16} />}>
                 {t('common.back')}
               </Button>
               <div className="flex-1" />
               <Button
                 variant="ghost"
                 title={t('setup.skipHint')}
-                onClick={() => {
-                  setSkipped(true);
-                  setStep(2);
-                }}
+                onClick={skip}
                 data-testid="setup-skip"
               >
                 {t('setup.skip')}
@@ -128,10 +162,7 @@ export function SetupPage(): ReactNode {
               <Button
                 variant="primary"
                 disabled={!isConfigured(draft)}
-                onClick={() => {
-                  setSkipped(false);
-                  setStep(2);
-                }}
+                onClick={() => connected(draft)}
                 icon={<ArrowRight size={16} />}
                 data-testid="setup-next"
               >
@@ -153,14 +184,26 @@ export function SetupPage(): ReactNode {
                 {skipped ? t('setup.readyTextDemo') : t('setup.readyTextAi', { provider: providerInfo(draft.provider).name })}
               </p>
             </div>
-            <div className="flex justify-center gap-2">
-              <Button variant="ghost" onClick={() => setStep(1)} icon={<ArrowLeft size={16} />}>
-                {t('common.back')}
-              </Button>
-              <Button variant="primary" size="lg" onClick={finish} data-testid="setup-start">
-                {t('setup.start')}
-              </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {skipped ? (
+                <Button variant="primary" size="lg" onClick={finish} data-testid="setup-start">
+                  {t('setup.start')}
+                </Button>
+              ) : (
+                <>
+                  <Button variant="primary" size="lg" onClick={mapSample} icon={<Play size={16} />} data-testid="setup-sample">
+                    {t('setup.mapSample')}
+                  </Button>
+                  <Button size="lg" onClick={finish} data-testid="setup-start">
+                    {t('setup.useMine')}
+                  </Button>
+                </>
+              )}
             </div>
+            {!skipped && draft.provider === 'gemini' && <p className="text-xs text-muted">{t('setup.dailyLimit')}</p>}
+            <Button variant="ghost" onClick={() => setStep(1)} icon={<ArrowLeft size={16} />}>
+              {t('common.back')}
+            </Button>
           </div>
         )}
       </Card>

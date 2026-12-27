@@ -45,7 +45,7 @@ cd SuperProcess && npm install
 npm run dev
 ```
 
-Na primeira execução, o SuperProcess pergunta o idioma e a conexão com a IA. Dá para pular a IA e explorar primeiro o processo de exemplo que já vem no app.
+Na primeira execução, o SuperProcess pergunta o idioma e guia você até uma IA gratuita: explica o que o Google faz com o material, abre a página onde se pega a chave, confere a chave colada e escolhe o modelo. Reuniões confidenciais têm um caminho próprio, para o Gemini pago ou uma IA no seu computador. Também dá para escolher outra IA, ou pular essa parte e explorar primeiro o processo de exemplo que já vem no app.
 
 ## Escolhendo a IA
 
@@ -56,10 +56,11 @@ O SuperProcess não tem servidor próprio. Os seus arquivos vão do seu disposit
 | Provedor | Observações |
 |---|---|
 | **Anthropic Claude** (recomendado) | `claude-opus-5-5` por padrão; Fable 5.2, Sonnet 5.5 e Haiku 5.5 também podem ser escolhidos. Usa saída estruturada, raciocínio adaptativo e cache de prompt: ao gerar vários relatórios, as fontes são enviadas uma vez e lidas do cache pelos demais. |
-| OpenAI, Google Gemini, OpenRouter | A lista de modelos é lida da sua conta. |
+| **Google Gemini** (nível gratuito) | Flash-Lite por padrão, incluído no nível gratuito com um limite por dia. **No nível gratuito, o Google usa o que você envia para melhorar os produtos dele, e revisores humanos podem ler**, então não envie informação confidencial ou pessoal; com a cobrança ativa no projeto da chave, o conteúdo não é usado assim. No Espaço Econômico Europeu, na Suíça e no Reino Unido, os [termos](https://ai.google.dev/gemini-api/terms) do Google só permitem o nível pago. |
+| OpenAI, OpenRouter | A lista de modelos é lida da sua conta. |
 | Qualquer endpoint compatível com a OpenAI | Informe o endereço e, se preciso, uma chave. |
 
-É necessária uma chave de API do provedor; o uso é cobrado por ele.
+É necessária uma chave de API do provedor. Fora dos níveis gratuitos, o uso é cobrado por ele.
 
 ### Local (privado e gratuito)
 

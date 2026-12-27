@@ -27,7 +27,7 @@ function Section({ title, children }: { title: string; children: ReactNode }): R
 export function SettingsPage(): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
-  const [draft, setDraft] = useState<ProviderConfig>(() => (settings.ai.provider === 'demo' ? defaultConfig('anthropic') : settings.ai));
+  const [draft, setDraft] = useState<ProviderConfig>(() => (settings.ai.provider === 'demo' ? defaultConfig('gemini') : settings.ai));
   const [savedAt, setSavedAt] = useState(0);
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings.ai);
 

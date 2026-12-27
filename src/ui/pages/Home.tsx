@@ -94,7 +94,7 @@ export function HomePage(): ReactNode {
           <Button onClick={() => void openSample()} icon={<Play size={15} />} data-testid="open-sample">
             {t('home.openSample')}
           </Button>
-          <Button variant="primary" onClick={() => navigate({ name: 'settings' })}>
+          <Button variant="primary" onClick={() => navigate({ name: 'setup' })} data-testid="connect-ai">
             {t('home.connectAi')}
           </Button>
         </div>

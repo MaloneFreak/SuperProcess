@@ -116,6 +116,7 @@ export async function download(page: Page, trigger: () => Promise<void>): Promis
 export async function setUpWithClaude(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByTestId('setup-next').click();
+  await page.getByTestId('ai-other').click();
   await page.locator('input[type=password]').fill('sk-ant-test-key');
   await page.getByRole('button', { name: 'Test connection' }).click();
   await page.getByTestId('ai-test-ok').waitFor();

@@ -63,8 +63,8 @@ export const PROVIDERS: ProviderInfo[] = [
     editableUrl: false,
     keyUrl: 'https://aistudio.google.com/apikey',
     models: [],
-    // Always the current Flash, which the free tier includes.
-    preferred: ['gemini-flash-latest'],
+    // The free tier includes Flash-Lite and answers it quickly; the bigger Flash models are often overloaded there.
+    preferred: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'],
     contextTokens: 400_000,
   },
   {
@@ -176,6 +176,18 @@ export function suggestModel(ids: string[], preferred: string[] = []): string {
     return value;
   };
   return [...candidates].sort((a, b) => score(b) - score(a) || a.length - b.length)[0] ?? ids[0] ?? '';
+}
+
+/**
+ * Everything the guided setup needs from the user is a Google key: this checks
+ * it by listing the models it gives access to, and picks one of them.
+ */
+export async function connectGemini(apiKey: string, signal?: AbortSignal): Promise<ProviderConfig> {
+  const config = { ...defaultConfig('gemini'), apiKey };
+  const models = await createProvider({ ...config, model: 'any' }).listModels(signal);
+  const model = suggestModel(models.map((entry) => entry.id), providerInfo('gemini').preferred);
+  if (!model) throw new AiError('noModelList', 'The key gives access to no model.');
+  return { ...config, model };
 }
 
 export interface LocalModel {
