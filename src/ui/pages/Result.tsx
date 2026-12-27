@@ -1,13 +1,14 @@
 /** The result of an analysis: diagram, BPMN check, notes, saving and reports. */
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Download, Info, Pencil, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { exportDiagram, type DiagramFormat } from '../../core/export';
 import { layoutProcess } from '../../core/layout/layout';
+import { strandedNodes } from '../../core/model/edit';
 import { computeStats } from '../../core/model/stats';
 import type { Repair } from '../../core/model/normalize';
-import type { ProcessNode } from '../../core/model/types';
+import { isActivity, type ProcessModel } from '../../core/model/types';
 import { validateModel, type Severity } from '../../core/model/validate';
 import { formatDate } from '../../core/report/document';
 import { renderSvg } from '../../core/render/svg';
@@ -15,10 +16,11 @@ import { DIAGRAM_STYLES, getTheme, type DiagramStyle } from '../../core/render/t
 import { saveFile } from '../../lib/save';
 import { cx } from '../../lib/util';
 import type { Analysis } from '../../state/history';
-import { findAnalysis, navigate, storeUnsaved, toast, updateAnalysis, useSession } from '../../state/session';
+import { editMap, findAnalysis, navigate, stepThroughEdits, storeUnsaved, toast, updateAnalysis, useSession } from '../../state/session';
 import { DIAGRAM_FORMATS, isDark, useSettings } from '../../state/settings';
 import { DiagramViewer } from '../components/DiagramViewer';
 import { ReportsPanel } from '../components/Reports';
+import { StepPanel } from '../components/StepPanel';
 import { Badge, Button, Card, Notice, Segmented, Spinner, type Tone } from '../components/ui';
 
 type Tab = 'overview' | 'quality' | 'notes' | 'step';
@@ -108,63 +110,19 @@ function ListBlock({ title, items }: { title: string; items: string[] }): ReactN
   );
 }
 
-function StepDetails({ node, analysis }: { node: ProcessNode; analysis: Analysis }): ReactNode {
-  const { t } = useTranslation();
-  const lane = analysis.model.lanes.find((item) => item.id === node.lane)?.name ?? '';
-  const findings = analysis.reports.flatMap((report) => report.content.findings.filter((finding) => finding.steps.includes(node.id)));
-  const row = (label: string, value: ReactNode): ReactNode => (
-    <div>
-      <dt className="text-xs font-medium text-faint">{label}</dt>
-      <dd className="mt-0.5 text-[13px] leading-relaxed">{value}</dd>
-    </div>
-  );
-  return (
-    <div className="space-y-3" data-testid="step-details">
-      <h3 className="text-base font-semibold">{node.name || t(`nodeType.${node.type}`)}</h3>
-      <dl className="space-y-3">
-        {row(t('result.fieldType'), t(`nodeType.${node.type}`))}
-        {lane && row(t('result.fieldLane'), lane)}
-        {node.description && row(t('result.fieldDescription'), node.description)}
-        {node.systems.length > 0 && row(t('result.fieldSystems'), node.systems.join(', '))}
-        {node.inputs.length > 0 && row(t('result.fieldInputs'), node.inputs.join(', '))}
-        {node.outputs.length > 0 && row(t('result.fieldOutputs'), node.outputs.join(', '))}
-        {node.duration && row(t('result.fieldDuration'), node.duration)}
-        {node.issues.length > 0 &&
-          row(
-            t('result.fieldIssues'),
-            <ul className="space-y-1">
-              {node.issues.map((issue, i) => (
-                <li key={i} className="flex gap-2">
-                  <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warn" />
-                  {issue}
-                </li>
-              ))}
-            </ul>,
-          )}
-        {findings.length > 0 &&
-          row(
-            t('result.fieldFindings'),
-            <ul className="space-y-1">
-              {findings.map((finding, i) => (
-                <li key={i}>{finding.title}</li>
-              ))}
-            </ul>,
-          )}
-      </dl>
-    </div>
-  );
-}
-
 export function ResultPage({ id }: { id: string }): ReactNode {
   const { t } = useTranslation();
   const settings = useSettings();
   const current = useSession((state) => state.current);
   const unsaved = useSession((state) => id in state.unsaved);
+  const edits = useSession((state) => state.edits[id]);
   const [missing, setMissing] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
   const [storing, setStoring] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [selected, setSelected] = useState<string | null>(null);
+  /** What the last correction added. */
+  const [fresh, setFresh] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const analysis = current?.id === id ? current : null;
@@ -173,6 +131,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
     let cancelled = false;
     setMissing(false);
     setSelected(null);
+    setFresh([]);
     setTab('overview');
     if (useSession.getState().current?.id !== id) {
       findAnalysis(id).then(
@@ -203,11 +162,37 @@ export function ResultPage({ id }: { id: string }): ReactNode {
         ? renderSvg(model, layout, {
             theme,
             interactive: true,
-            highlights: selected ? { [selected]: { color: dark ? '#818cf8' : '#4f46e5' } } : undefined,
+            highlights: {
+              ...(selected ? { [selected]: { color: dark ? '#818cf8' : '#4f46e5' } } : {}),
+              ...Object.fromEntries(fresh.map((nodeId) => [nodeId, { color: dark ? '#4ade80' : '#15803d' }])),
+            },
           })
         : '',
-    [model, layout, theme, selected, dark],
+    [model, layout, theme, selected, fresh, dark],
   );
+
+  const canUndo = (edits?.past.length ?? 0) > 0;
+  const canRedo = (edits?.future.length ?? 0) > 0;
+  const step = useCallback(
+    (direction: 'undo' | 'redo'): void => {
+      setFresh([]);
+      void stepThroughEdits(id, direction);
+    },
+    [id],
+  );
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      // In a field the keys undo what was typed, and a dialog covers the map.
+      if ((event.target as Element).closest?.('input, textarea, select') || document.querySelector('[role=dialog]')) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      step(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [step]);
 
   const cutOff = analysis?.repairs.some((repair) => repair.code === 'answerCutOff');
   const corrections = analysis?.repairs.filter((repair) => repair.code !== 'answerCutOff') ?? [];
@@ -264,6 +249,28 @@ export function ResultPage({ id }: { id: string }): ReactNode {
   const select = (nodeId: string | null): void => {
     setSelected(nodeId);
     if (nodeId) setTab('step');
+  };
+  const correct = async (change: (model: ProcessModel) => ProcessModel, done?: 'added' | 'removed'): Promise<void> => {
+    let result;
+    try {
+      result = await editMap(analysis.id, change);
+    } catch {
+      result = null;
+    }
+    if (!result) {
+      if (done) toast(t('edit.failed'), 'error');
+      return;
+    }
+    const known = new Set(result.before.nodes.map((node) => node.id));
+    const added = result.after.nodes.filter((node) => !known.has(node.id));
+    setFresh(added.map((node) => node.id));
+    const next = added.find((node) => isActivity(node.type)) ?? added[0];
+    if (done === 'added' && next) setSelected(next.id);
+    if (done === 'removed') setSelected(null);
+    const loose = new Set(strandedNodes(result.before).map((node) => node.id));
+    const stranded = strandedNodes(result.after).find((node) => !loose.has(node.id) && node.name);
+    if (stranded) toast(t('edit.strandedToast', { node: stranded.name }), 'error');
+    else if (done) toast(t(done === 'added' ? 'edit.added' : 'edit.removed'));
   };
   const selectedNode = model.nodes.find((node) => node.id === selected);
   const findings = validation.issues.length;
@@ -345,7 +352,31 @@ export function ResultPage({ id }: { id: string }): ReactNode {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="h-[460px] lg:h-[calc(100vh-250px)] lg:min-h-[480px]">
-          <DiagramViewer svg={svg} width={layout.width} height={layout.height} background={theme.background} onSelect={select} />
+          <DiagramViewer svg={svg} width={layout.width} height={layout.height} background={theme.background} onSelect={select} reveal={selected ? layout.nodes[selected] : undefined}>
+            {fresh.length > 0 ? (
+              <span className="absolute top-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] bg-ok-soft px-3 text-[13px] font-medium text-ok" data-testid="fresh">
+                <span className="h-3 w-3 rounded border-2 border-ok" />
+                {t('edit.fresh')}
+              </span>
+            ) : (
+              !selected && (
+                <span className="pointer-events-none absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-panel px-3 text-[13px] text-muted shadow-card">
+                  <Pencil size={14} />
+                  {t('edit.clickHint')}
+                </span>
+              )
+            )}
+            {(canUndo || canRedo) && (
+              <div className="absolute top-3 right-3 flex gap-0.5 rounded-xl border border-line bg-panel p-1 shadow-card">
+                <Button size="sm" variant="ghost" disabled={!canUndo} onClick={() => step('undo')} icon={<Undo2 size={15} />} data-testid="undo">
+                  {t('edit.undo')}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={!canRedo} onClick={() => step('redo')} icon={<Redo2 size={15} />} data-testid="redo">
+                  {t('edit.redo')}
+                </Button>
+              </div>
+            )}
+          </DiagramViewer>
         </div>
 
         <Card className="flex max-h-[calc(100vh-250px)] min-h-[320px] flex-col overflow-hidden lg:min-h-[480px]">
@@ -369,7 +400,8 @@ export function ResultPage({ id }: { id: string }): ReactNode {
             ))}
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          {/* Another tab or step starts at its top. */}
+          <div key={tab === 'step' ? `step ${selected}` : tab} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             {tab === 'overview' && (
               <>
                 {model.summary && <p className="text-[13.5px] leading-relaxed text-muted">{model.summary}</p>}
@@ -434,7 +466,7 @@ export function ResultPage({ id }: { id: string }): ReactNode {
               </>
             )}
 
-            {tab === 'step' && (selectedNode ? <StepDetails node={selectedNode} analysis={analysis} /> : <p className="text-[13px] text-muted">{t('result.stepHint')}</p>)}
+            {tab === 'step' && (selectedNode ? <StepPanel key={selectedNode.id} node={selectedNode} analysis={analysis} onCorrect={(change, done) => void correct(change, done)} /> : <p className="text-[13px] text-muted">{t('result.stepHint')}</p>)}
           </div>
         </Card>
       </div>

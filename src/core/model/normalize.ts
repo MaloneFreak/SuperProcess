@@ -286,7 +286,16 @@ function unwrap(raw: unknown): Raw {
   return raw;
 }
 
-export function normalizeModel(input: unknown): NormalizeResult {
+export interface NormalizeOptions {
+  /**
+   * Whether paths without a beginning or an end are given one. Someone who is
+   * correcting the map by hand may be halfway: the step stays as it is, and the
+   * BPMN check says that nothing leads to it.
+   */
+  looseEnds?: boolean;
+}
+
+export function normalizeModel(input: unknown, { looseEnds = true }: NormalizeOptions = {}): NormalizeResult {
   const raw = unwrap(input);
   const repairs: Repair[] = [];
   const ids = new IdRegistry();
@@ -297,12 +306,14 @@ export function normalizeModel(input: unknown): NormalizeResult {
 
   // ── Lanes ───────────────────────────────────────────────────────────────
   const lanes: Lane[] = [];
+  // An id is what it says; a name only stands in for one that is not known.
   const laneByRef = new Map<string, string>();
+  const laneByName = new Map<string, string>();
   const addLane = (rawId: string, laneName: string): string => {
     const id = ids.claim(rawId || `lane_${lanes.length + 1}`, 'lane');
     lanes.push({ id, name: laneName || rawId || names.lane });
     if (rawId) laneByRef.set(rawId.toLowerCase(), id);
-    if (laneName) laneByRef.set(laneName.toLowerCase(), id);
+    if (laneName) laneByName.set(laneName.toLowerCase(), id);
     return id;
   };
   for (const entry of list(pick(raw, 'lanes', 'swimlanes', 'roles'))) {
@@ -312,12 +323,12 @@ export function normalizeModel(input: unknown): NormalizeResult {
       if (rawId || laneName) addLane(rawId, laneName);
     } else {
       const laneName = text(entry);
-      if (laneName && !laneByRef.has(laneName.toLowerCase())) addLane('', laneName);
+      if (laneName && !laneByName.has(laneName.toLowerCase())) addLane('', laneName);
     }
   }
 
   const resolveLane = (ref: string, nodeLabel: string): string => {
-    const hit = laneByRef.get(ref.toLowerCase());
+    const hit = laneByRef.get(ref.toLowerCase()) ?? laneByName.get(ref.toLowerCase());
     if (hit) return hit;
     if (ref) {
       repairs.push({ code: 'laneCreated', params: { name: ref } });
@@ -331,6 +342,7 @@ export function normalizeModel(input: unknown): NormalizeResult {
   // ── Nodes ───────────────────────────────────────────────────────────────
   let nodes: ProcessNode[] = [];
   const nodeByRef = new Map<string, string>();
+  const nodeByName = new Map<string, string>();
   for (const entry of list(pick(raw, 'nodes', 'steps', 'elements', 'flowNodes'))) {
     if (!isRecord(entry)) continue;
     const rawId = text(pick(entry, 'id', 'key'));
@@ -357,7 +369,7 @@ export function normalizeModel(input: unknown): NormalizeResult {
 
     const id = ids.claim(rawId || `n${nodes.length + 1}`, 'n');
     if (rawId && !nodeByRef.has(rawId.toLowerCase())) nodeByRef.set(rawId.toLowerCase(), id);
-    if (nodeName && !nodeByRef.has(nodeName.toLowerCase())) nodeByRef.set(nodeName.toLowerCase(), id);
+    if (nodeName && !nodeByName.has(nodeName.toLowerCase())) nodeByName.set(nodeName.toLowerCase(), id);
 
     const loop = LOOP_ALIASES[squash(text(pick(entry, 'loop', 'loopType', 'multiInstance')))] ?? 'none';
     nodes.push({
@@ -381,7 +393,10 @@ export function normalizeModel(input: unknown): NormalizeResult {
     });
   }
 
-  const resolveNode = (ref: unknown): string | undefined => nodeByRef.get(text(ref).toLowerCase());
+  const resolveNode = (ref: unknown): string | undefined => {
+    const key = text(ref).toLowerCase();
+    return nodeByRef.get(key) ?? nodeByName.get(key);
+  };
   const nodeById = (): Map<string, ProcessNode> => new Map(nodes.map((n) => [n.id, n]));
   const label = (id: string): string => nodeById().get(id)?.name || id;
 
@@ -558,7 +573,7 @@ export function normalizeModel(input: unknown): NormalizeResult {
   });
 
   // ── Loose ends: every path starts at a start event and ends at an end event
-  {
+  if (looseEnds) {
     let { incoming, outgoing } = degree();
     const isolatedEvents = new Set(
       nodes

@@ -67,6 +67,8 @@ export interface Report {
   createdAt: string;
   /** The AI model that wrote it. */
   model: string;
+  /** The state of the map it was written from; see `Analysis.revision`. */
+  revision?: string;
   content: ReportContent;
 }
 
