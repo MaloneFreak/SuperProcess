@@ -57,7 +57,7 @@ test('confidential meetings lead to paid Gemini or a local AI', async ({ page })
   await page.getByTestId('setup-next').click();
   await page.getByTestId('ai-protected').click();
   await page.getByTestId('protected-paid').click();
-  await expect(page.getByRole('link', { name: 'Open your Google projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Turn on billing' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByTestId('protected-local').click();
   await expect(page.getByRole('button', { name: /Local AI/ })).toHaveAttribute('aria-pressed', 'true');

@@ -9,7 +9,6 @@ import { failureText } from '../errors';
 import { KeyInput } from './AiConfig';
 import { Badge, Button, Notice, Spinner } from './ui';
 
-const BILLING_URL = 'https://aistudio.google.com/projects';
 /** A pasted key arrives at once; a typed one gets a moment to be finished. */
 const PASTE_DELAY_MS = 500;
 
@@ -141,7 +140,7 @@ export function GeminiSteps({ paid, initialKey, onBack, onConnected }: { paid: b
   const steps = [
     { title: t('guide.openTitle'), text: t('guide.openText'), body: <OutLink href={providerInfo('gemini').keyUrl!}>{t('guide.openAction')}</OutLink> },
     { title: t('guide.copyTitle'), text: t('guide.copyText') },
-    ...(paid ? [{ title: t('guide.billingTitle'), text: t('guide.billingText'), body: <OutLink href={BILLING_URL}>{t('guide.billingAction')}</OutLink> }] : []),
+    ...(paid ? [{ title: t('guide.billingTitle'), text: t('guide.billingText') }] : []),
     {
       title: t('guide.pasteTitle'),
       text: t('guide.pasteText'),
