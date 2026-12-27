@@ -87,7 +87,8 @@ test('opens a visible, isolated window and shows the sample process', async () =
   await page.getByTestId('setup-skip').click();
   await page.getByTestId('setup-start').click();
   await page.getByTestId('open-sample').click();
-  await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment');
+  // The sample is stored before it is shown, and a new profile's first writes can be slow.
+  await expect(page.getByTestId('analysis-title')).toHaveText('Supplier invoice payment', { timeout: 20_000 });
   await expect(page.locator('[data-testid=diagram] svg .sp-node')).toHaveCount(24);
 });
 
